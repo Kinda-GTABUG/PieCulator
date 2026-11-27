@@ -1,0 +1,1391 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Калькулятор пирогов Николай</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* Layout: one column of pie cards, each with four size steppers; fixed total bar at the bottom. */
+:root {
+  --bg: #0F1618;
+  --surface: #192327;
+  --fg: #E8F0EE;
+  --muted: #96A9AC;
+  --line: #2C3B40;
+  --accent: #E5718D;
+  --accent-fg: #1A0A10;
+  --accent-soft: #3A1F29;
+  --font-body: "Onest", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-num: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --cash: #5FD38D; --cash-fg: #06150C; --cardc: #6AAEFF; --cardc-fg: #06121F; --wo: #FFB454; --wo-fg: #1F1200;
+  color-scheme: dark;
+}
+:root[data-theme="light"] {
+  --bg: #F2F5F3; --surface: #FFFFFF; --fg: #17262B; --muted: #5C6E72; --line: #D5DEDA;
+  --accent: #A3173A; --accent-fg: #FFFFFF; --accent-soft: #F9E4EA;
+  --cash: #167A43; --cash-fg: #FFFFFF; --cardc: #1D5DBF; --cardc-fg: #FFFFFF; --wo: #B45A00; --wo-fg: #FFFFFF;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.4;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-top: 20px; padding-bottom: 300px;
+}
+.wrap { max-width: 720px; margin: 0 auto; }
+header h1 { font-size: 26px; line-height: 1.15; margin: 0 0 4px; font-weight: 700; text-wrap: balance; }
+header p { margin: 0; color: var(--muted); font-size: 14px; }
+.tools { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin: 18px 0 12px; }
+.tabs { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); padding: 3px; gap: 3px; }
+.tabs button, .link {
+  font: inherit; border: 0; background: transparent; color: var(--fg); padding: 8px 14px; border-radius: 8px; cursor: pointer; font-weight: 500;
+}
+.tabs button[aria-selected="true"] { background: var(--accent); color: var(--accent-fg); }
+.link { color: var(--muted); text-decoration: underline; text-underline-offset: 3px; padding: 8px 4px; }
+.link[aria-pressed="true"] { color: var(--accent); font-weight: 600; }
+button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.list { display: flex; flex-direction: column; gap: 10px; }
+.pie { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.pie.on { border-color: var(--accent); background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--surface); }
+.head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.icons { display: flex; gap: 4px; flex: none; }
+.ico { width: 36px; height: 36px; border-radius: 50%; background: var(--bg); border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; }
+.ico svg { width: 26px; height: 26px; display: block; }
+.pie h3 { margin: 0; font-size: 16px; font-weight: 600; text-wrap: balance; min-width: 0; }
+.pie h3 small { font-weight: 400; color: var(--muted); font-size: 12px; margin-left: 4px; }
+.sizes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 520px) { .sizes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.size { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.lab { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.pr { font-family: var(--font-num); font-weight: 500; font-size: 14px; font-variant-numeric: tabular-nums; }
+.pr input { width: 100%; font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; }
+.step { display: grid; grid-template-columns: 38px 1fr 38px; align-items: stretch; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; background: var(--bg); }
+.step button { border: 0; font: inherit; font-size: 20px; line-height: 1; height: 40px; background: transparent; color: var(--fg); cursor: pointer; }
+.step button:active { background: var(--accent-soft); }
+.step button.plus { color: var(--accent); font-weight: 700; }
+.step output { display: flex; align-items: center; justify-content: center; font-family: var(--font-num); font-weight: 700; font-variant-numeric: tabular-nums; }
+.step output.nz { color: var(--accent); }
+.note { color: var(--muted); font-size: 12.5px; margin: 14px 0 0; }
+.bar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; background: var(--surface); border-top: 1px solid var(--line);
+  padding-top: 10px;
+  padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.bar-in { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 6px; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.total { font-family: var(--font-num); font-weight: 700; font-size: 30px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.total-l { font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.reset { font: inherit; font-weight: 600; border: 1px solid var(--line); background: var(--bg); color: var(--fg); border-radius: 9px; padding: 10px 14px; cursor: pointer; }
+.sum { margin: 0; color: var(--muted); font-size: 13px; min-height: 1.4em; }
+details summary { cursor: pointer; font-size: 13px; color: var(--accent); font-weight: 600; width: fit-content; }
+.receipt { margin: 6px 0 0; padding: 0; list-style: none; max-height: 26vh; overflow-y: auto; font-size: 13px; display: flex; flex-direction: column; gap: 4px; }
+.receipt li { display: flex; justify-content: space-between; gap: 10px; }
+.receipt li span:last-child { font-family: var(--font-num); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.search { width: 100%; font: inherit; font-size: 16px; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); margin-top: 16px; }
+.search::placeholder { color: var(--muted); }
+.finfo { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+.finfo:empty { display: none; }
+.tabs { display: flex; flex: 1 1 260px; }
+.tabs button { flex: 1 1 0; padding: 8px 6px; text-align: center; white-space: nowrap; }
+.pay { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 2px; }
+.pay button { font: inherit; font-weight: 700; font-size: 16px; height: 48px; border-radius: 10px; border: 0; cursor: pointer; }
+.pay .cash { background: var(--accent); color: var(--accent-fg); }
+.pay .cardb { background: var(--fg); color: var(--bg); }
+.pay button:disabled { opacity: .35; cursor: default; }
+.toast { margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--accent-soft); color: var(--fg); font-size: 13px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cl { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.cv { font-family: var(--font-num); font-weight: 700; font-size: 20px; font-variant-numeric: tabular-nums; }
+.cs { font-size: 12px; color: var(--muted); }
+.stitle { font-size: 13px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin: 20px 0 6px; font-weight: 600; }
+.prow, .srow { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.prow { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.pn { min-width: 0; display: flex; flex-direction: column; }
+.pn span { font-size: 12.5px; color: var(--muted); }
+.amt { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-weight: 500; white-space: nowrap; }
+.sale { padding: 10px 0; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 4px; }
+.sl { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.tm { font-family: var(--font-num); font-size: 13px; color: var(--muted); }
+.pill { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); }
+.pill.cardp { background: transparent; border: 1px solid var(--line); color: var(--fg); }
+.sdet { font-size: 12.5px; color: var(--muted); }
+.mini { font: inherit; font-size: 13px; border: 0; background: transparent; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; padding: 6px 2px; }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 20px; }
+.danger { color: var(--accent); border-color: var(--accent); }
+.empty { color: var(--muted); padding: 20px 0; margin: 0; }
+.msg { min-height: 1.4em; font-size: 13px; color: var(--accent); margin: 10px 0 0; }
+.copybox { width: 100%; margin-top: 10px; font-family: var(--font-num); font-size: 12px; background: var(--surface); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+.sheet { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+.sheet-h { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.sheet-h h2 { margin: 0; font-size: 22px; }
+.sheet-h input { width: 120px; font: inherit; font-family: var(--font-num); text-align: right; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
+.crow { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); font-weight: 600; }
+.crow small { display: block; font-weight: 400; color: var(--muted); font-size: 12px; }
+.crow input { width: 150px; min-width: 0; text-align: right; font-family: var(--font-num); font-size: 20px; font-weight: 700; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
+.crow .cv2 { font-family: var(--font-num); font-weight: 700; font-size: 24px; font-variant-numeric: tabular-nums; }
+.crow.tot { background: var(--accent-soft); margin: 0 -14px; padding: 12px 14px; }
+.crow.tot:last-child { border-radius: 0 0 11px 11px; margin-bottom: -14px; }
+.lw { display: flex; flex-direction: column; align-items: flex-start; }
+[hidden] { display: none !important; }
+.left { font-size: 12.5px; color: var(--muted); margin-top: -4px; }
+.left.none, .left.warn { color: var(--accent); font-weight: 600; }
+.pay { grid-template-columns: 1fr 1fr 1fr; }
+.pay button { font-size: 15px; }
+.pay .wo { background: var(--bg); color: var(--fg); border: 1px solid var(--line); }
+.step input { border: 0; background: transparent; color: var(--fg); text-align: center; font-family: var(--font-num); font-weight: 700; font-size: 16px; width: 100%; min-width: 0; padding: 0; }
+.modal { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 20; display: flex; justify-content: center; align-items: stretch; background: rgba(10, 20, 22, .62); padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+.modal.compact { align-items: center; padding: 24px 16px; }
+.m-box { background: var(--surface); color: var(--fg); width: 100%; max-width: 560px; display: flex; flex-direction: column; min-height: 0; }
+.modal.compact .m-box { border-radius: 14px; border: 1px solid var(--line); }
+@media (min-width: 600px) { .modal { align-items: center; padding: 24px; } .m-box { max-height: 92vh; border-radius: 14px; border: 1px solid var(--line); } }
+.m-head { padding: 16px 16px 8px; }
+.m-head h2 { margin: 0 0 4px; font-size: 22px; text-wrap: balance; }
+.m-head p { margin: 0; color: var(--muted); font-size: 14px; }
+.act { margin: 0 0 8px; }
+.act .seg { display: flex; gap: 6px; margin: 0 0 6px; }
+.act .seg button { flex: 1 1 0; height: 36px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 8px; font: inherit; font-weight: 600; }
+.act .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.act svg { display: block; width: 100%; height: auto; }
+.act .cbar { fill: var(--accent); opacity: .55; }
+.act .cbar.peak { opacity: 1; }
+.act .ax { stroke: var(--line); stroke-width: 1; }
+.act text { fill: var(--muted); font: 11px var(--font-num); }
+.act text.v { fill: var(--fg); font-weight: 700; }
+.act .peaktxt { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+.m-paste { margin: 0 16px 8px; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+.m-paste summary { font-weight: 600; cursor: pointer; }
+.m-paste textarea { display: block; width: 100%; box-sizing: border-box; margin: 8px 0; padding: 8px; font: 16px/1.35 var(--font-num); background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; resize: vertical; }
+.m-pres { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+.m-pres.bad { color: var(--warn); }
+.m-list { flex: 1 1 auto; overflow-y: auto; padding: 0 16px 8px; min-height: 0; }
+.mrow { display: grid; grid-template-columns: minmax(0, 1fr) 132px 54px; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.mrow .mn { min-width: 0; flex: 1 1 auto; }
+.mrow .step { width: 132px; }
+.mrow.mh { position: sticky; top: 0; z-index: 1; background: var(--surface); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding: 8px 0 4px; }
+.mrow.mh span { text-align: center; }
+.mrow.mh span:first-child { text-align: left; }
+.oin { width: 100%; height: 42px; min-width: 0; text-align: center; font: 700 16px var(--font-num); border: 1px solid var(--line); border-radius: 9px; background: var(--bg); color: var(--fg); padding: 0; }
+.mrow.hasord .oin { border-color: var(--accent); color: var(--accent); }
+.mrow.bad .oin { border-color: var(--crit); }
+.mrow.on .mn { font-weight: 600; color: var(--accent); }
+.m-foot { padding: 12px 16px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+.m-sum { margin: 0; font-family: var(--font-num); font-size: 14px; min-height: 1.4em; }
+.m-btns { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.reset.go { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.m-btns button { height: 46px; font-weight: 700; }
+.m-btns .go { flex: 1 1 140px; }
+:root { --warn: #FFB454; --warn-bg: #3A2A12; --warn-bar: #F28C00; --crit: #FF9A97; --crit-bg: #40201F; --crit-bar: #EF4444; }
+:root[data-theme="light"] { --warn: #B45A00; --warn-bg: #FFEFDA; --warn-bar: #F28C00; --crit: #C4161C; --crit-bg: #FFE2E0; --crit-bar: #E5242B; }
+.avail { margin: 0 0 8px; font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.avail .link { padding: 4px 0; font-size: 13px; }
+.hint { margin: 0 0 8px; color: var(--muted); font-size: 12.5px; }
+.list { gap: 8px; }
+.pie { padding: 8px 10px; gap: 8px; border-left: 4px solid var(--line); }
+.pie.low { border-left-color: var(--warn-bar); background: var(--warn-bg); }
+.pie.crit { border-left-color: var(--crit-bar); background: var(--crit-bg); }
+.pie.off { opacity: .6; }
+.p-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.p-top .ico { width: 28px; height: 28px; }
+.p-top .ico svg { width: 20px; height: 20px; }
+.p-tx { min-width: 0; flex: 1 1 auto; }
+.pie h3 { font-size: 15px; line-height: 1.25; }
+.left { margin-top: 1px; }
+.left.low { color: var(--warn); font-weight: 600; }
+.left.crit { color: var(--crit); font-weight: 700; }
+.sizes { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding-top: 5px; }
+.sz { position: relative; min-width: 0; }
+.sb { width: 100%; height: 44px; padding: 0 4px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); color: var(--fg); font: inherit; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; cursor: pointer; }
+.sb b { font-size: 12px; font-weight: 600; }
+.sb i { font-style: normal; font-family: var(--font-num); font-size: 13px; font-variant-numeric: tabular-nums; }
+.sb.act { background: var(--accent-soft); border-color: var(--accent); }
+.sb:active { transform: scale(.98); }
+.bdg { position: absolute; top: -8px; right: -4px; min-width: 26px; height: 26px; padding: 0 6px; border-radius: 13px; border: 0; background: var(--accent); color: var(--accent-fg); font-family: var(--font-num); font-weight: 700; font-size: 13px; cursor: pointer; }
+.edit { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--muted); }
+.edit input { width: 110px; font: inherit; font-family: var(--font-num); text-align: right; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
+.sizes { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; padding-top: 0; }
+.sb { height: 52px; padding-top: 8px; }
+.sb b { font-size: 11px; }
+.sz .bdg { top: -11px; right: -5px; min-width: 24px; height: 24px; font-size: 12px; }
+.p-top { cursor: pointer; min-height: 44px; -webkit-tap-highlight-color: transparent; }
+.pie { padding: 4px 10px; gap: 6px; }
+.pie.open { border-color: var(--accent); }
+.pie.open .p-top { padding-bottom: 2px; }
+.chev { flex: none; color: var(--muted); font-size: 18px; width: 14px; text-align: center; }
+.cartchip { display: block; width: fit-content; margin-top: 3px; white-space: nowrap; font-family: var(--font-num); font-size: 12px; font-weight: 700; background: var(--accent); color: var(--accent-fg); border-radius: 99px; padding: 3px 9px; }
+.pbody { padding: 2px 0 8px; display: flex; flex-direction: column; gap: 8px; }
+.ordtag { display: block; white-space: nowrap; width: fit-content; margin-top: 3px; font-size: 12px; font-weight: 700; color: var(--accent-fg); background: var(--accent); border-radius: 99px; padding: 1px 9px; }
+.ordinfo { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+.ordinfo b { color: var(--fg); }
+.ordbtn { padding: 6px 10px; font-size: 13px; }
+.pie.hasord { border-left-color: var(--accent); }
+.amt.low { color: var(--warn); font-weight: 700; }
+.amt.crit { color: var(--crit); font-weight: 700; }
+.card.k-cash { border-left: 5px solid var(--cash); } .card.k-cash .cv { color: var(--cash); }
+.card.k-card { border-left: 5px solid var(--cardc); } .card.k-card .cv { color: var(--cardc); }
+.stabs { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 3; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; padding: 8px 0; background: var(--bg); }
+.stab { border: 2px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 12px; padding: 9px 6px; font: inherit; display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; min-width: 0; }
+.stab b { font-size: 16px; }
+.stab i { font-style: normal; font-family: var(--font-num); font-size: 12px; font-weight: 700; white-space: nowrap; }
+.stab.k-cash { border-color: var(--cash); } .stab.k-cash i { color: var(--cash); }
+.stab.k-card { border-color: var(--cardc); } .stab.k-card i { color: var(--cardc); }
+.stab.k-writeoff { border-color: var(--wo); } .stab.k-writeoff i { color: var(--wo); }
+.stab[aria-pressed="true"] i { color: inherit; }
+.stab.k-cash[aria-pressed="true"] { background: var(--cash); color: var(--cash-fg); }
+.stab.k-card[aria-pressed="true"] { background: var(--cardc); color: var(--cardc-fg); }
+.stab.k-writeoff[aria-pressed="true"] { background: var(--wo); color: var(--wo-fg); }
+.sale.k-cash { border-left: 5px solid var(--cash); padding-left: 10px; }
+.sale.k-card { border-left: 5px solid var(--cardc); padding-left: 10px; }
+.sale.k-writeoff { border-left: 5px solid var(--wo); padding-left: 10px; }
+.sale .amt { font-size: 17px; font-weight: 700; }
+.m-float { margin: 0 16px 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; display: grid; grid-template-columns: 1fr 110px; gap: 6px 10px; align-items: center; }
+.m-float small { display: block; font-size: 12px; color: var(--muted); font-weight: 400; }
+.m-float input[type="text"] { width: 100%; height: 42px; text-align: right; font: 700 18px var(--font-num); border: 1px solid var(--line); border-radius: 9px; background: var(--bg); color: var(--fg); padding: 0 10px; }
+.m-float .chk { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; font-weight: 600; }
+.m-float .chk input { width: 22px; height: 22px; accent-color: var(--accent); }
+.crow.drawer { background: var(--accent-soft); margin: 0 -14px; padding: 12px 14px; }
+@media (prefers-reduced-motion: no-preference) { .pie { transition: border-color .15s, background .15s; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Пироги бара-буфета «Николай»</h1>
+    <p>Таллин, Gonsiori 10. Нажимайте «+», внизу будет сумма к оплате.</p>
+  </header>
+  <div id="searchbox">
+    <input class="search" type="search" id="q" placeholder="Поиск: вишня, мак, курица…" autocomplete="off" aria-label="Поиск пирога по названию">
+    <p class="finfo" id="finfo" role="status"></p>
+  </div>
+  <div class="tools">
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tab-salty" aria-selected="true">Несладкие</button>
+      <button role="tab" id="tab-sweet" aria-selected="false">Сладкие</button>
+      <button role="tab" id="tab-shift" aria-selected="false">Смена</button>
+      <button role="tab" id="tab-cash" aria-selected="false">Касса</button>
+    </div>
+    <button class="link" id="edit" aria-pressed="false">Править цены</button>
+  </div>
+  <p class="hint" id="hint">Нажмите на пирог и выберите размер. Чтобы убрать, нажмите на число в углу кнопки. Пирог с розовой меткой «Заказной» отложен для заказа.</p>
+  <p class="avail" id="avail" hidden><span id="avail-t"></span> <button class="link" id="avail-b" type="button"></button> <button class="link" id="avail-s" type="button">+ Довоз</button></p>
+  <div class="list" id="salty"></div>
+  <div class="list" id="sweet" hidden></div>
+  <div class="list" id="found" hidden></div>
+  <section id="stats" hidden>
+    <div id="stock-box"></div>
+    <div id="stat-body"></div>
+    <p class="msg" id="stat-msg" role="status"></p>
+    <div class="actions">
+      <button class="reset" id="copy">Скопировать итоги</button>
+      <button class="reset danger" id="close">Закрыть смену</button>
+    </div>
+    <textarea class="copybox" id="copybox" rows="9" readonly hidden></textarea>
+    <p class="note" id="store-note"></p>
+  </section>
+  <section id="cashbox" hidden>
+    <div class="sheet">
+      <div class="sheet-h">
+        <h2>Общая касса</h2>
+        <input id="c-date" type="text" inputmode="numeric" aria-label="Дата" autocomplete="off">
+      </div>
+      <div class="crow">
+        <div class="lw"><label for="c-card">Карта<small id="c-card-s">по терминалу</small></label><button type="button" class="mini" id="c-card-r" hidden></button></div>
+        <input id="c-card" type="text" inputmode="decimal" placeholder="0" autocomplete="off">
+      </div>
+      <div class="crow">
+        <div class="lw"><label for="c-cash">Нал<small id="c-cash-s">наличные на руках</small></label><button type="button" class="mini" id="c-cash-r" hidden></button></div>
+        <input id="c-cash" type="text" inputmode="decimal" placeholder="0" autocomplete="off">
+      </div>
+      <div class="crow">
+        <div class="lw"><label for="c-float">Разменка<small id="c-float-s">дали на старте смены, пересчитайте</small></label></div>
+        <input id="c-float" type="text" inputmode="decimal" placeholder="80" autocomplete="off">
+      </div>
+      <div class="crow">
+        <label for="c-exp">Расходники<small>оплачено наличными, есть чек</small></label>
+        <input id="c-exp" type="text" inputmode="decimal" placeholder="0" autocomplete="off">
+      </div>
+      <div class="crow">
+        <div class="lw"><label for="c-wo">Списание<small id="c-wo-s">по цене пирогов, в общую не входит</small></label><button type="button" class="mini" id="c-wo-r" hidden></button></div>
+        <input id="c-wo" type="text" inputmode="decimal" placeholder="0" autocomplete="off">
+      </div>
+      <div class="crow tot">
+        <div>Общая<small>карта + нал + расходники</small></div>
+        <output class="cv2" id="c-total">0,00 €</output>
+      </div>
+      <div class="crow tot">
+        <div>Остаток<small>общая − расходники</small></div>
+        <output class="cv2" id="c-rest">0,00 €</output>
+      </div>
+      <div class="crow drawer">
+        <div>Наличными в кассе<small>разменка + нал − расходники</small></div>
+        <output class="cv2" id="c-drawer">0,00 €</output>
+      </div>
+    </div>
+    <div class="actions"><button class="reset" id="c-clear">Очистить</button></div>
+    <p class="note">Карта, нал и списание подставляются из смены сами, их можно поправить вручную. Впишите расходники, «Общая», «Остаток» и «Наличными в кассе» посчитаются сами. Разменку пересчитывайте в начале каждой смены. Затем сделайте снимок экрана для управляющего. Цифры хранятся в этом браузере до конца дня.</p>
+  </section>
+  <p class="note" id="note">Цены с официального сайта nikolay.ee: целый пирог весит 1 кг, кусочек это 1/8 цены за кг, четвертинка 1/4, половинка 1/2. Пироги с пометкой «1,5 кг» на сайте продаются только в таком размере, для них те же доли считаются от цены 1,5 кг. Если в баре цена другая, поправьте её кнопкой «Править цены», остальные размеры пересчитаются сами. Данные на 7 ноября 2026.</p>
+</div>
+
+<div class="modal" id="modal" hidden>
+  <div class="m-box" role="dialog" aria-modal="true" aria-labelledby="m-title">
+    <div class="m-head"><h2 id="m-title"></h2><p id="m-sub"></p></div>
+    <details class="m-paste" id="m-paste" open>
+      <summary>Вставить список текстом</summary>
+      <textarea id="m-text" rows="5" placeholder="Говядина 4&#10;Индейка 2 заказ 1&#10;Капуста 5" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+      <button class="reset" id="m-fill" type="button">Заполнить из текста</button>
+      <p class="m-pres" id="m-pres" role="status"></p>
+    </details>
+    <div class="m-float" id="m-float">
+      <label for="m-fl">Разменка в кассе, €<small>деньги на старте смены. Пересчитайте купюры и монеты.</small></label>
+      <input id="m-fl" type="text" inputmode="decimal" placeholder="80" autocomplete="off">
+      <label class="chk" id="m-flok-w"><input type="checkbox" id="m-flok"> Пересчитал, сумма верная</label>
+    </div>
+    <div class="m-list" id="m-list"></div>
+    <div class="m-foot" id="m-foot">
+      <p class="m-sum" id="m-sum" role="status"></p>
+      <div class="m-btns">
+        <button class="reset" id="m-skip" type="button"></button>
+        <button class="reset go" id="m-go" type="button"></button>
+      </div>
+    </div>
+    <div class="m-foot" id="m-sold" hidden>
+      <div class="m-btns">
+        <button class="reset" id="m-stats" type="button">Итоги смены</button>
+        <button class="reset" id="m-sup" type="button">Довоз</button>
+        <button class="reset go" id="m-new" type="button">Новая смена</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="bar" id="bar">
+  <div class="bar-in">
+    <p class="toast" id="toast" role="status" hidden></p>
+    <div class="row">
+      <div><div class="total-l">К оплате</div><div class="total" id="total">0,00 €</div></div>
+      <button class="reset" id="reset">Сбросить</button>
+    </div>
+    <p class="sum" id="sum">Пока ничего не выбрано</p>
+    <details id="det" hidden><summary>Состав заказа</summary><ul class="receipt" id="receipt"></ul></details>
+    <div class="pay">
+      <button class="cash" id="pay-cash" disabled>Наличные</button>
+      <button class="cardb" id="pay-card" disabled>Карта</button>
+      <button class="wo" id="pay-wo" disabled>Списание</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// prices in cents; s = one slice (1/8 pie), w = whole pie
+var PIES = [
+  // savory
+  { c: 'salty', n: 'С капустой и яйцом', s: 300, w: 2200 },
+  { c: 'salty', n: 'С картофелем и грибами', s: 350, w: 2600 },
+  { c: 'salty', n: 'Со шпинатом и фетой', s: 350, w: 2600 },
+  { c: 'salty', n: 'С говядиной и яйцом', s: 500, w: 3800 },
+  { c: 'salty', n: 'С курицей, рисом и грибами', s: 450, w: 3200 },
+  { c: 'salty', n: 'С индейкой и черносливом', s: 425, w: 3200 },
+  { c: 'salty', n: 'С лососем и шпинатом', s: 475, w: 3800 },
+  { c: 'salty', n: 'С уткой и яблоками', w: 4000, est: 1 },
+  { c: 'salty', n: 'С бараниной и картофелем', w: 4000, est: 1 },
+  { c: 'salty', n: 'С кабаном', w: 3800, est: 1 },
+  { c: 'salty', n: 'С морковью', w: 2200, est: 1 },
+  { c: 'salty', n: 'С моцареллой и томатами', w: 3000, est: 1 },
+  { c: 'salty', n: 'С курицей и томатами', w: 3200, est: 1 },
+  { c: 'salty', n: 'С лесными грибами', w: 3600, est: 1 },
+  { c: 'salty', n: 'С грушей и дорблю', w: 3200, est: 1 },
+  { c: 'salty', n: 'С грушей и рокфором', w: 3200, est: 1 },
+  { c: 'salty', n: 'С креветками и лососем', w: 3800, est: 1 },
+  { c: 'salty', n: 'Кольцо с ветчиной и сыром', w: 2800, est: 1 },
+  // sweet
+  { c: 'sweet', n: 'С вишней', w: 3200 },
+  { c: 'sweet', n: 'С малиной', w: 2800 },
+  { c: 'sweet', n: 'С брусникой', w: 2400 },
+  { c: 'sweet', n: 'С черникой и малиной', w: 2800 },
+  { c: 'sweet', n: 'С вишней и творогом', w: 3200 },
+  { c: 'sweet', n: 'С клубникой и творогом', w: 3200 },
+  { c: 'sweet', n: 'С творогом', w: 2000 },
+  { c: 'sweet', n: 'С маком и мёдом', w: 2600 },
+  { c: 'sweet', n: 'С яблоком и корицей', w: 2200 },
+  { c: 'sweet', n: 'С лимоном', w: 1800 },
+  { c: 'sweet', n: 'С лесными ягодами', w: 2400 },
+  { c: 'sweet', n: 'С яблоком и брусникой', w: 2400 },
+  { c: 'sweet', n: 'С маком и вишней', w: 3200, big: 1 },
+  { c: 'sweet', n: 'С маком и творогом', w: 3200, big: 1 },
+  { c: 'sweet', n: 'С марципаном, яблоком и абрикосом', w: 3200 },
+  { c: 'sweet', n: 'С малиной, творогом и белым шоколадом', w: 3200 },
+  { c: 'sweet', n: 'С черникой, творогом и халвой', w: 2600 },
+  { c: 'sweet', n: 'С лаймом и маскарпоне', w: 3200 },
+  { c: 'sweet', n: 'С яблоком и малиной', w: 2400 },
+  { c: 'sweet', n: 'С фисташкой и малиной', w: 3000 },
+  { c: 'sweet', n: 'Шоколадное кольцо', w: 3000 }
+];
+PIES.forEach(function (p, i) {
+  p.id = i;
+  p.est = 0;                                // every price comes straight from nikolay.ee
+  p.cnt = [0, 0, 0, 0];
+});
+var SIZES = [
+  { k: 'Кусочек', m: 1, f: ['кусочек', 'кусочка', 'кусочков'] },
+  { k: 'Четвертинка', m: 2, f: ['четвертинка', 'четвертинки', 'четвертинок'] },
+  { k: 'Половинка', m: 4, f: ['половинка', 'половинки', 'половинок'] },
+  { k: 'Целый', m: 0, f: ['целый пирог', 'целых пирога', 'целых пирогов'] }
+];
+// ingredient icons: [Russian name, svg shapes on a 32x32 grid]
+var ICON = {
+  blueberry: ['черника', '<circle cx="12" cy="19" r="7" fill="#3B4A8C"/><circle cx="21" cy="17" r="7" fill="#4A5CA3"/><circle cx="16" cy="11" r="6.500" fill="#3B4A8C"/><circle cx="12" cy="16.500" r="1.300" fill="#1F2850"/><circle cx="21" cy="14.500" r="1.300" fill="#1F2850"/><circle cx="16" cy="8.500" r="1.200" fill="#1F2850"/>'],
+  lingon: ['брусника', '<circle cx="11" cy="20" r="6" fill="#B01E32"/><circle cx="21" cy="20" r="6" fill="#C42A3E"/><circle cx="16" cy="13" r="6" fill="#B01E32"/><path d="M16 7c3-3 7-3 9-1-3 3-7 3-9 1z" fill="#3E8A3E"/>'],
+  lemon: ['лимон', '<ellipse cx="16" cy="17" rx="12" ry="9" transform="rotate(-20 16 17)" fill="#F5D63A" stroke="#C9A51C" stroke-width="1.200"/><path d="M6 21l-3 2M26 12l3-2" stroke="#C9A51C" stroke-width="2.200" stroke-linecap="round"/><path d="M12 14c3-2 6-2 9 0" stroke="#FBEB8C" stroke-width="1.600" fill="none" stroke-linecap="round"/>'],
+  apricot: ['абрикос', '<circle cx="16" cy="18" r="11" fill="#F4A340"/><path d="M16 8v20" stroke="#D77F1E" stroke-width="1.400" fill="none"/><path d="M16 8c1-3 3-4 6-4-1 3-3 4-6 4z" fill="#4E9A3B"/>'],
+  chocolate: ['шоколад', '<rect x="5" y="6" width="22" height="20" rx="3" fill="#5A3A28"/><path d="M5 12.700h22M5 19.300h22M12.300 6v20M19.700 6v20" stroke="#3B2417" stroke-width="1.200"/><rect x="7" y="8" width="3.500" height="3" rx=".8" fill="#7A5240"/>'],
+  marzipan: ['марципан', '<rect x="4" y="10" width="24" height="13" rx="6.500" fill="#EBC9A6" stroke="#C99C70" stroke-width="1.200"/><path d="M9 15c4 3 10 3 14 0" stroke="#D9A98A" stroke-width="1.400" fill="none" stroke-linecap="round"/>'],
+  halva: ['халва', '<rect x="4" y="9" width="24" height="16" rx="3" fill="#D9B36A" stroke="#B88D3F" stroke-width="1.200"/><path d="M4 14.300h24M4 19.700h24" stroke="#B88D3F" stroke-width="1.200" stroke-dasharray="3 2"/>'],
+  cream: ['маскарпоне', '<ellipse cx="16" cy="23" rx="12" ry="4.500" fill="#FFFBEE" stroke="#D3CAB0" stroke-width="1.200"/><ellipse cx="16" cy="17" rx="8" ry="4" fill="#FFFBEE" stroke="#D3CAB0" stroke-width="1.200"/><path d="M16 5c3 3 3 6 0 8-3-2-3-5 0-8z" fill="#FFFBEE" stroke="#D3CAB0" stroke-width="1.200"/>'],
+  cabbage: ['капуста', '<circle cx="16" cy="16" r="12" fill="#8CC66A"/><path d="M16 4v24M8 9c5 4 5 10 0 14M24 9c-5 4-5 10 0 14" stroke="#4F8A3A" stroke-width="1.6" fill="none"/>'],
+  egg: ['яйцо', '<ellipse cx="16" cy="17" rx="11" ry="9" fill="#FFFFFF" stroke="#BDB6A2" stroke-width="1.2"/><circle cx="16" cy="17" r="4.6" fill="#F4B72A"/>'],
+  potato: ['картофель', '<path d="M4 17c0-7 8-11 16-8 6 2 9 8 6 13-3 5-13 6-18 2-3-2-4-5-4-7z" fill="#D2AA72" stroke="#8F6B3B" stroke-width="1.2"/><circle cx="12" cy="15" r="1" fill="#8F6B3B"/><circle cx="19" cy="19" r="1" fill="#8F6B3B"/><circle cx="21" cy="13" r="1" fill="#8F6B3B"/>'],
+  mushroom: ['грибы', '<path d="M4 17a12 11 0 0 1 24 0z" fill="#B5683F"/><rect x="12" y="17" width="8" height="10" rx="3" fill="#F1E4CF" stroke="#B8A98C" stroke-width="1"/><circle cx="11" cy="12" r="1.5" fill="#E6C3A5"/><circle cx="19" cy="10" r="1.2" fill="#E6C3A5"/>'],
+  spinach: ['шпинат', '<path d="M16 29C6 23 5 11 16 3c11 8 10 20 0 26z" fill="#3E8E4A"/><path d="M16 28V9" stroke="#A8DDA8" stroke-width="1.6"/>'],
+  feta: ['сыр', '<path d="M4 13l12-6 12 6v10l-12 6-12-6z" fill="#F6F2E4" stroke="#B9B096" stroke-width="1.2"/><path d="M4 13l12 6 12-6M16 19v10" stroke="#B9B096" stroke-width="1.2" fill="none"/>'],
+  beef: ['говядина', '<path d="M4 15c2-8 13-10 20-5 5 4 4 11-3 14-7 3-18 1-17-9z" fill="#B23A3A" stroke="#7A2222" stroke-width="1.2"/><circle cx="18" cy="17" r="4" fill="#E8A0A0"/>'],
+  chicken: ['курица', '<circle cx="13" cy="12" r="9" fill="#D9893B" stroke="#9A5A1F" stroke-width="1.2"/><path d="M19 19l7 7" stroke="#F4EBDD" stroke-width="3.4" stroke-linecap="round"/><circle cx="27" cy="27" r="2.4" fill="#F4EBDD"/><circle cx="24" cy="29" r="2" fill="#F4EBDD"/>'],
+  turkey: ['индейка', '<ellipse cx="14" cy="13" rx="10" ry="8" transform="rotate(-25 14 13)" fill="#B8662B" stroke="#7C4118" stroke-width="1.2"/><path d="M20 19l6 6" stroke="#F4EBDD" stroke-width="3.4" stroke-linecap="round"/><circle cx="27" cy="27" r="2.4" fill="#F4EBDD"/><circle cx="24" cy="29" r="2" fill="#F4EBDD"/>'],
+  prune: ['чернослив', '<ellipse cx="16" cy="18" rx="10" ry="11" fill="#5B2A5E"/><path d="M16 7c0-2 2-4 4-4" stroke="#3B7A3B" stroke-width="2" fill="none" stroke-linecap="round"/><ellipse cx="12" cy="14" rx="2.4" ry="4" fill="#8A5C8D" opacity=".7"/>'],
+  salmon: ['лосось', '<path d="M3 16c5-8 15-8 20 0-5 8-15 8-20 0z" fill="#F08A6B"/><path d="M22 16l7-6v12z" fill="#E56F4D"/><circle cx="9" cy="14" r="1.4" fill="#3A2A2A"/><path d="M12 11c2 3 2 7 0 10" stroke="#FFC3AE" stroke-width="1.2" fill="none"/>'],
+  duck: ['утка', '<circle cx="21" cy="10" r="6" fill="#F5D24A"/><path d="M26 10h5l-4 3z" fill="#E7822C"/><path d="M4 22c0-6 5-9 11-9 5 0 9 3 8 8-1 5-6 7-11 7-5 0-8-2-8-6z" fill="#F5D24A" stroke="#C99C1F" stroke-width="1"/><circle cx="22" cy="9" r="1.1" fill="#2B2B2B"/>'],
+  apple: ['яблоко', '<path d="M16 9c-5-3-11 0-11 7 0 7 5 12 8 12 1.5 0 2-.7 3-.7s1.500.7 3 .7c3 0 8-5 8-12 0-7-6-10-11-7z" fill="#D8412F"/><path d="M16 9c0-3 1-5 4-6" stroke="#4E7A2B" stroke-width="2" fill="none" stroke-linecap="round"/>'],
+  lamb: ['баранина', '<path d="M5 14c2-6 12-8 18-3 4 4 3 10-3 12-7 2-16 0-15-9z" fill="#C85D5D" stroke="#8C3535" stroke-width="1.2"/><path d="M22 20l6 6" stroke="#F4EBDD" stroke-width="3.4" stroke-linecap="round"/><circle cx="28" cy="28" r="2.2" fill="#F4EBDD"/><circle cx="25" cy="29.500" r="1.800" fill="#F4EBDD"/>'],
+  boar: ['кабан', '<path d="M7 6l5 5M25 6l-5 5" stroke="#B76E68" stroke-width="4" stroke-linecap="round"/><circle cx="16" cy="17" r="11" fill="#E8A7A0"/><ellipse cx="16" cy="20" rx="5.500" ry="4" fill="#CF7F78"/><circle cx="14" cy="20" r="1.100" fill="#6B2F2B"/><circle cx="18" cy="20" r="1.100" fill="#6B2F2B"/><circle cx="11" cy="14" r="1.300" fill="#2B2B2B"/><circle cx="21" cy="14" r="1.300" fill="#2B2B2B"/>'],
+  carrot: ['морковь', '<path d="M7 11c4-3 9-2 12 1l6 14c-5 2-11-2-15-6C7 17 5 13 7 11z" fill="#EE8A2B" transform="rotate(-20 16 16)"/><path d="M8 8c1-3 2-4 4-5M10 9c2-2 4-3 6-3M7 11c-2-1-4-1-5 0" stroke="#4E9A3B" stroke-width="2" stroke-linecap="round" fill="none"/>'],
+  mozz: ['моцарелла', '<circle cx="16" cy="17" r="11" fill="#FBF8EF" stroke="#C9C3B0" stroke-width="1.2"/><path d="M10 12c2-2 5-3 8-2" stroke="#E5E0CF" stroke-width="2" fill="none" stroke-linecap="round"/>'],
+  tomato: ['томаты', '<circle cx="16" cy="18" r="11" fill="#DE3B2F"/><path d="M16 7l-3 4 3-1 3 1zM16 7v-3" stroke="#3E8A3E" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" fill="#3E8A3E"/>'],
+  pear: ['груша', '<path d="M16 9c-3 0-4 3-5 6-3 3-4 5-4 8 0 4 4 6 9 6s9-2 9-6c0-3-1-5-4-8-1-3-2-6-5-6z" fill="#B7CC4E"/><path d="M16 9c0-3 1-5 3-6" stroke="#6A4B2A" stroke-width="2" fill="none" stroke-linecap="round"/>'],
+  bluecheese: ['сыр с плесенью', '<path d="M3 23L29 11v13H3z" fill="#F1ECD6" stroke="#B9B096" stroke-width="1.200"/><circle cx="11" cy="21" r="2" fill="#4F7FA8"/><circle cx="19" cy="19" r="1.700" fill="#4F7FA8"/><circle cx="24" cy="21.500" r="1.400" fill="#4F7FA8"/><circle cx="15" cy="23" r="1.100" fill="#4F7FA8"/>'],
+  shrimp: ['креветки', '<path d="M9 8c10-4 19 4 14 14-2 3-6 4-9 3" stroke="#F07A5A" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M13 25l-5 3M13 25l-1 5" stroke="#E56F4D" stroke-width="2.500" stroke-linecap="round"/><circle cx="10" cy="9" r="1.200" fill="#2B2B2B"/>'],
+  ham: ['ветчина', '<path d="M4 19c0-8 7-14 15-12 6 1.500 9 7 6 12-4 6-21 6-21 0z" fill="#E58C8C" stroke="#B05656" stroke-width="1.200"/><path d="M9 17c3-3 8-4 12-2" stroke="#F6C1C1" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M5 25l-2 3" stroke="#F4EBDD" stroke-width="3.400" stroke-linecap="round"/>'],
+  cheese: ['сыр', '<path d="M3 22L29 12v13H3z" fill="#F2C43D" stroke="#B88A12" stroke-width="1.200"/><circle cx="12" cy="21" r="2" fill="#D9A21F"/><circle cx="21" cy="19" r="1.600" fill="#D9A21F"/>'],
+  cinnamon: ['корица', '<rect x="4" y="12" width="24" height="8" rx="4" fill="#A5633A" transform="rotate(-25 16 16)"/><path d="M8 20c4-2 10-6 16-9" stroke="#6E3E20" stroke-width="1.400" fill="none"/><circle cx="25" cy="10" r="2.800" fill="#6E3E20" opacity=".8"/>'],
+  poppy: ['мак', '<path d="M8 11h16l-3-5h-10z" fill="#4B5780"/><circle cx="16" cy="19" r="9" fill="#6D7DA6"/><circle cx="12" cy="18" r=".9" fill="#2F3858"/><circle cx="18" cy="16" r=".9" fill="#2F3858"/><circle cx="19" cy="22" r=".9" fill="#2F3858"/><circle cx="13" cy="23" r=".9" fill="#2F3858"/>'],
+  honey: ['мёд', '<path d="M16 3c6 8 10 12 10 18a10 10 0 0 1-20 0c0-6 4-10 10-18z" fill="#E8A317"/><ellipse cx="12" cy="20" rx="2" ry="4" fill="#F7D277" opacity=".8"/>'],
+  lime: ['лайм', '<circle cx="16" cy="16" r="12" fill="#7FBF3A"/><circle cx="16" cy="16" r="9" fill="#C6E88A"/><path d="M16 7v18M7 16h18M9.500 9.500l13 13M22.500 9.500l-13 13" stroke="#8FC94A" stroke-width="1.200"/>'],
+  milk: ['сгущёнка', '<rect x="7" y="6" width="18" height="21" rx="3" fill="#3B6EA5"/><rect x="7" y="12" width="18" height="9" fill="#F4F1E8"/><circle cx="16" cy="16.500" r="2.500" fill="#3B6EA5"/>'],
+  cherry: ['вишня', '<path d="M11 21c2-8 5-13 11-16M21 22c0-8 0-12 1-17" stroke="#4E7A2B" stroke-width="1.800" fill="none" stroke-linecap="round"/><circle cx="10" cy="23" r="6.500" fill="#B3122F"/><circle cx="22" cy="24" r="6" fill="#C8183A"/>'],
+  curd: ['творог', '<path d="M4 25c0-10 6-17 12-17s12 7 12 17z" fill="#FBF7EC" stroke="#CFC6AF" stroke-width="1.200"/><circle cx="12" cy="19" r="1.300" fill="#E4DCC6"/><circle cx="18" cy="15" r="1.300" fill="#E4DCC6"/><circle cx="21" cy="21" r="1.300" fill="#E4DCC6"/><circle cx="15" cy="22" r="1.300" fill="#E4DCC6"/>'],
+  strawberry: ['клубника', '<path d="M5 12c0-3 5-4 11-4s11 1 11 4c0 8-6 17-11 17S5 20 5 12z" fill="#E0283F"/><path d="M10 7l6 3 6-3-2-4-4 2-4-2z" fill="#3E8A3E"/><circle cx="11" cy="15" r=".9" fill="#FBE29A"/><circle cx="17" cy="14" r=".9" fill="#FBE29A"/><circle cx="21" cy="18" r=".9" fill="#FBE29A"/><circle cx="14" cy="21" r=".9" fill="#FBE29A"/><circle cx="18" cy="24" r=".9" fill="#FBE29A"/>'],
+  raspberry: ['малина', '<g fill="#C4204B"><circle cx="11" cy="14" r="4.500"/><circle cx="21" cy="14" r="4.500"/><circle cx="16" cy="20" r="4.500"/><circle cx="10" cy="22" r="4"/><circle cx="22" cy="22" r="4"/><circle cx="16" cy="11" r="4.500"/></g><path d="M16 8c0-2 1-3 3-4" stroke="#3E8A3E" stroke-width="2.400" fill="none" stroke-linecap="round"/>'],
+  pistachio: ['фисташка', '<ellipse cx="16" cy="17" rx="8" ry="11" fill="#E9E0C6" stroke="#B9AE8A" stroke-width="1.200"/><path d="M16 6c-3 3-4 7-4 11s1 8 4 10c3-2 4-6 4-10s-1-8-4-11z" fill="#8DB84A"/><path d="M16 6v22" stroke="#B9AE8A" stroke-width="1"/>']
+};
+// two main ingredients per pie, in the same order as PIES
+var ING = [
+  ['cabbage', 'egg'], ['potato', 'mushroom'], ['spinach', 'feta'], ['beef', 'egg'],
+  ['chicken', 'mushroom'], ['turkey', 'prune'], ['salmon', 'spinach'], ['duck', 'apple'],
+  ['lamb', 'potato'], ['boar'], ['carrot'], ['mozz', 'tomato'],
+  ['chicken', 'tomato'], ['mushroom'], ['pear', 'bluecheese'], ['pear', 'bluecheese'],
+  ['shrimp', 'salmon'], ['ham', 'cheese'],
+  ['cherry'], ['raspberry'], ['lingon'], ['blueberry', 'raspberry'],
+  ['cherry', 'curd'], ['strawberry', 'curd'], ['curd'], ['poppy', 'honey'],
+  ['apple', 'cinnamon'], ['lemon'], ['raspberry', 'blueberry'], ['apple', 'lingon'],
+  ['poppy', 'cherry'], ['poppy', 'curd'], ['marzipan', 'apricot'], ['raspberry', 'curd'],
+  ['blueberry', 'halva'], ['lime', 'cream'], ['apple', 'raspberry'], ['pistachio', 'raspberry'],
+  ['chocolate']
+];
+function icons(keys) {
+  var box = el('div', 'icons');
+  keys.forEach(function (k) {
+    var d = ICON[k];
+    var w = el('span', 'ico');
+    w.title = d[0];
+    w.innerHTML = '<svg viewBox="0 0 32 32" role="img" aria-label="' + d[0] + '">' + d[1] + '</svg>';
+    box.appendChild(w);
+  });
+  return box;
+}
+var editing = false, openId = null, showAll = false;
+// during a shift only pies that are actually on hand are listed (not taken or sold out ones are hidden)
+function avail(p) {
+  if (!stockOn() || showAll || editing) return true;
+  return ((store.stock[p.id] || 0) > 0 && (leftMap[p.id] || 0) > 0) || p.cnt.some(Boolean) || openId === p.id;
+}
+var fmt = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'EUR' });
+function money(c) { return fmt.format(c / 100); }
+// whole pie = 1 kg; slice = 1/8, quarter = 1/4, half = 1/2 of the kilogram price
+function price(p, si) { return Math.round(p.w * [1 / 8, 1 / 4, 1 / 2, 1][si]); }
+function plural(n, f) {
+  var a = n % 10, b = n % 100;
+  if (a === 1 && b !== 11) return f[0];
+  if (a >= 2 && a <= 4 && (b < 12 || b > 14)) return f[1];
+  return f[2];
+}
+function el(tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+function render() {
+  var matchesAll = searchMatches();
+  var matches = matchesAll.filter(avail);
+  var hiddenByStock = matchesAll.length - matches.length;
+  document.getElementById('finfo').textContent = matches.length
+    ? 'Найдено: ' + matches.length + (looseMatch ? '. Пирогов со всеми словами нет, показаны с любым из них.' : '')
+    : (qWords().length ? (hiddenByStock ? 'Такого пирога нет в наличии. Нажмите «Показать все», чтобы увидеть его.' : 'Ничего не найдено. Попробуйте другое слово.') : '');
+  var inStock = PIES.filter(function (p) { return stockOn() && (store.stock[p.id] || 0) > 0 && (leftMap[p.id] || 0) > 0; }).length;
+  $('avail').hidden = !stockOn() || editing || view === 'shift' || view === 'cash';
+  $('avail-t').textContent = showAll ? 'Показаны все пироги меню.' : 'В наличии: ' + inStock + ' из ' + PIES.length + '.';
+  $('avail-b').textContent = showAll ? 'Только в наличии' : 'Показать все';
+  [['salty'], ['sweet'], ['found']].forEach(function (g) {
+    var box = document.getElementById(g[0]);
+    box.textContent = '';
+    var arr = g[0] === 'found' ? matches : PIES.filter(function (p) { return p.c === g[0] && avail(p); });
+    if (!arr.length && g[0] !== 'found' && stockOn()) box.appendChild(el('p', 'empty', 'Здесь всё продано или не взято на смену.'));
+    arr.forEach(function (p) {
+      var S = stockOn() ? (store.stock[p.id] || 0) : 0;
+      var lf = leftMap[p.id] || 0;
+      var lv = stockLevel(p.id);
+      var ord = stockOn() ? ((store.orders && store.orders[p.id]) || 0) : 0;
+      var isOpen = openId === p.id;
+      var card = el('article', 'pie' + (lv ? ' ' + lv : '') + (stockOn() && !S ? ' off' : '') + (isOpen ? ' open' : '') + (ord ? ' hasord' : ''));
+      var top = el('div', 'p-top');
+      top.tabIndex = 0; top.setAttribute('role', 'button'); top.setAttribute('aria-expanded', String(isOpen));
+      top.appendChild(icons(ING[p.id]));
+      var tx = el('div', 'p-tx');
+      var h = el('h3', null, p.n);
+      if (p.big) h.appendChild(el('small', null, '1,5 кг'));
+      if (g[0] === 'found') h.appendChild(el('small', null, p.c === 'sweet' ? 'сладкий' : 'несладкий'));
+      tx.appendChild(h);
+      if (stockOn()) {
+        var need = p.cnt[0] + 2 * p.cnt[1] + 4 * p.cnt[2] + 8 * p.cnt[3];
+        var lt = !S ? 'Не взят на смену' : lf <= 0 ? 'Закончился' : 'Осталось: ' + leftText(lf);
+        if (S && need > lf) lt += lf > 0 ? '. В заказе больше' : '. Проверьте запас';
+        else if (S && ord && need > Math.max(0, lf - ord)) lt += '. Берёте заказной';
+        tx.appendChild(el('div', 'left' + (lv ? ' ' + lv : ''), lt));
+        if (ord) tx.appendChild(el('div', 'ordtag', 'Заказной: ' + leftText(ord)));
+      }
+      var ct = p.cnt.map(function (n, i) { return n ? n + ' ' + SHORT[i] : ''; }).filter(Boolean).join(' ');
+      if (ct) tx.appendChild(el('div', 'cartchip', ct));
+      top.appendChild(tx);
+      top.appendChild(el('span', 'chev', isOpen ? '▾' : '›'));
+      var toggle = function () { openId = isOpen ? null : p.id; render(); };
+      top.addEventListener('click', toggle);
+      top.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+      card.appendChild(top);
+      var body = el('div', 'pbody');
+      var grid = el('div', 'sizes');
+      [0, 1, 2, 3].forEach(function (si) {
+        var sz = SIZES[si];
+        var cell = el('div', 'sz');
+        var b = el('button', 'sb' + (p.cnt[si] ? ' act' : '')); b.type = 'button';
+        b.appendChild(el('b', null, sz.k));
+        b.appendChild(el('i', null, money(price(p, si))));
+        b.setAttribute('aria-label', 'Добавить: ' + sz.k + ', ' + p.n + ', ' + money(price(p, si)));
+        b.addEventListener('click', function () { change(p, si, 1); });
+        cell.appendChild(b);
+        if (p.cnt[si]) {
+          var bg = el('button', 'bdg', String(p.cnt[si])); bg.type = 'button';
+          bg.setAttribute('aria-label', 'Убрать одну: ' + sz.k + ', ' + p.n + '. Сейчас ' + p.cnt[si]);
+          bg.addEventListener('click', function () { change(p, si, -1); });
+          cell.appendChild(bg);
+        }
+        grid.appendChild(cell);
+      });
+      body.appendChild(grid);
+      if (ord) {
+        var oi = el('div', 'ordinfo');
+        var ot = el('span', null, 'Заказной: ');
+        ot.appendChild(el('b', null, leftText(ord)));
+        ot.appendChild(document.createTextNode(' · свободно: '));
+        ot.appendChild(el('b', null, leftText(Math.max(0, lf - ord)) ));
+        oi.appendChild(ot);
+        var ob = el('button', 'reset ordbtn', 'Заказ выдан'); ob.type = 'button';
+        ob.addEventListener('click', function () { store.setOrder(p.id, ord - Math.min(8, ord)); });
+        oi.appendChild(ob);
+        body.appendChild(oi);
+      }
+      if (editing) {
+        var ed = el('label', 'edit', 'Цена целого пирога, €');
+        var inp = document.createElement('input');
+        inp.type = 'number'; inp.step = '0.05'; inp.min = '0'; inp.inputMode = 'decimal';
+        inp.id = 'pr-' + g[0] + '-' + p.id;
+        inp.value = (p.w / 100).toFixed(2);
+        inp.addEventListener('change', function () {
+          var v = Math.round(parseFloat(inp.value) * 100);
+          if (!isFinite(v) || v < 0) v = p.w;
+          p.w = v;
+          render(); update();
+        });
+        ed.appendChild(inp);
+        body.appendChild(ed);
+      }
+      if (isOpen || editing) card.appendChild(body);
+      box.appendChild(card);
+    });
+  });
+}
+$('avail-b').addEventListener('click', function () { showAll = !showAll; render(); });
+$('avail-s').addEventListener('click', function () { openModal('add'); });
+function change(p, si, d) {
+  p.cnt[si] = Math.max(0, Math.min(99, p.cnt[si] + d));
+  render(); update();
+}
+function update() {
+  var total = 0, per = [0, 0, 0, 0], lines = [], rec = [];
+  PIES.forEach(function (p) {
+    SIZES.forEach(function (sz, si) {
+      var n = p.cnt[si];
+      if (!n) return;
+      var sub = n * price(p, si);
+      total += sub; per[si] += n;
+      lines.push([p.n + ' · ' + n + ' × ' + sz.k.toLowerCase(), sub]);
+      rec.push({ pid: p.id, n: p.n, sz: si, q: n, sub: sub });
+    });
+  });
+  document.getElementById('total').textContent = money(total);
+  cartTotal = total; cartRec = rec;
+  document.getElementById('pay-cash').disabled = !total;
+  document.getElementById('pay-card').disabled = !total;
+  document.getElementById('pay-wo').disabled = !total;
+  var parts = [];
+  per.forEach(function (n, si) { if (n) parts.push(n + ' ' + plural(n, SIZES[si].f)); });
+  document.getElementById('sum').textContent = parts.length ? parts.join(' · ') : 'Пока ничего не выбрано';
+  var ul = document.getElementById('receipt');
+  ul.textContent = '';
+  lines.forEach(function (l) {
+    var li = el('li');
+    li.appendChild(el('span', null, l[0]));
+    li.appendChild(el('span', null, money(l[1])));
+    ul.appendChild(li);
+  });
+  document.getElementById('det').hidden = !lines.length;
+}
+var view = 'salty', cartTotal = 0, cartRec = [], looseMatch = false;
+function $(id) { return document.getElementById(id); }
+function layout() {
+  var shift = view === 'shift', cash = view === 'cash', off = shift || cash;
+  var searching = !off && qWords().length > 0;
+  $('salty').hidden = !(view === 'salty' && !searching);
+  $('sweet').hidden = !(view === 'sweet' && !searching);
+  $('found').hidden = !searching;
+  $('stats').hidden = !shift;
+  $('cashbox').hidden = !cash;
+  $('bar').hidden = off;
+  $('note').hidden = off || searching;
+  $('hint').hidden = off;
+  $('avail').hidden = off || !stockOn() || editing;
+  $('searchbox').hidden = off;
+  $('edit').hidden = off;
+  ['salty', 'sweet', 'shift', 'cash'].forEach(function (v) {
+    $('tab-' + v).setAttribute('aria-selected', String(view === v && !searching));
+  });
+}
+function showView(v) { view = v; if (v === 'shift') renderStats(); layout(); }
+['salty', 'sweet', 'shift', 'cash'].forEach(function (v) {
+  $('tab-' + v).addEventListener('click', function () { showView(v); });
+});
+
+// ---- search: all words must match; word endings are ignored (вишня = вишней) ----
+function norm(s) { return s.toLowerCase().replace(/ё/g, 'е'); }
+var STOP = ['с', 'со', 'и', 'в', 'на', 'из'];
+function stem(w) { return (w.length >= 4 && /[аяыиеьйоуюэ]$/.test(w)) ? w.slice(0, -1) : w; }
+function words(s) { return norm(s).split(/[^а-яa-z0-9]+/).filter(Boolean); }
+function qWords() { return words($('q').value).filter(function (w) { return STOP.indexOf(w) < 0; }).map(stem); }
+function searchMatches() {
+  var ws = qWords();
+  looseMatch = false;
+  if (!ws.length) return [];
+  function has(p, w) { return words(p.n).some(function (x) { return x.indexOf(w) === 0; }); }
+  var res = PIES.filter(function (p) { return ws.every(function (w) { return has(p, w); }); });
+  if (!res.length && ws.length > 1) {
+    res = PIES.filter(function (p) { return ws.some(function (w) { return has(p, w); }); });
+    looseMatch = res.length > 0;
+  }
+  return res.slice().sort(function (a, b) { return a.n.length - b.n.length; });
+}
+$('q').addEventListener('input', function () { render(); layout(); });
+document.getElementById('reset').addEventListener('click', function () {
+  PIES.forEach(function (p) { p.cnt = [0, 0, 0, 0]; });
+  render(); update();
+});
+document.getElementById('edit').addEventListener('click', function () {
+  editing = !editing;
+  this.setAttribute('aria-pressed', editing);
+  this.textContent = editing ? 'Готово' : 'Править цены';
+  render();
+});
+// ---- sales log for the shift ----
+// A sale = {t, total (cents), method: 'cash'|'card', lines:[{pid,n,sz,q,sub}]}.
+// The current shift is every sale with t >= store.startedAt; closing a shift moves startedAt forward.
+var store = { startedAt: 0, stock: null, orders: {}, float: null, supply: [], sales: [], mode: 'local', db: null, loaded: false, note: '' };
+var shiftReady = false;
+var LS = 'pirogi-nikolay-shift-v1';
+function lsLoad() {
+  try {
+    var d = JSON.parse(localStorage.getItem(LS) || 'null');
+    if (d) { store.startedAt = d.startedAt || 0; store.sales = d.sales || []; store.stock = d.stock || null; store.orders = d.orders || {}; store.float = d.float != null ? d.float : null; store.supply = d.supply || []; }
+  } catch (e) {}
+}
+function lsSave() {
+  try { localStorage.setItem(LS, JSON.stringify({ startedAt: store.startedAt, stock: store.stock, orders: store.orders, float: store.float, supply: store.supply, sales: store.sales })); } catch (e) {}
+}
+function dbFail(what) {
+  return function (e) { msg('Не удалось ' + what + ': ' + ((e && e.message) || 'ошибка хранилища')); };
+}
+store.add = function (id, rec) {
+  if (store.mode === 'db') {
+    store.db.collection('sales').doc(id).set(rec).catch(dbFail('записать продажу'));
+  } else {
+    store.sales.push(Object.assign({ id: id }, rec)); lsSave(); renderStats();
+  }
+};
+store.del = function (id) {
+  if (store.mode === 'db') {
+    store.db.collection('sales').doc(id).delete().catch(dbFail('удалить продажу'));
+  } else {
+    store.sales = store.sales.filter(function (s) { return s.id !== id; }); lsSave(); renderStats();
+  }
+};
+store.close = function () {
+  var now = Date.now();
+  dismissedStart = false; store.startedAt = now; store.stock = null; store.orders = {}; store.float = null; store.supply = [];
+  if (store.mode === 'db') {
+    store.db.doc('meta/shift').set({ startedAt: now }).catch(dbFail('закрыть смену'));
+    renderStats();
+  } else {
+    store.startedAt = now; lsSave(); renderStats();
+  }
+};
+store.begin = function (stk, keep, ord, flt) {
+  var t = keep ? store.startedAt : Date.now();
+  store.startedAt = t; store.stock = stk; store.orders = ord || {}; store.float = flt;
+  if (!keep) store.supply = [];
+  if (store.mode === 'db') store.db.doc('meta/shift').set({ startedAt: t, stock: stk, orders: store.orders, float: flt, supply: store.supply }).catch(dbFail('сохранить состав смены'));
+  else lsSave();
+  renderStats();
+};
+store.setFloat = function (c) {
+  store.float = c;
+  if (!store.startedAt) { lsSave(); return; }
+  if (store.mode === 'db') store.db.doc('meta/shift').set({ startedAt: store.startedAt, stock: store.stock, orders: store.orders, float: c, supply: store.supply }).catch(dbFail('сохранить разменку'));
+  else lsSave();
+};
+store.addSupply = function (add, addOrd) {
+  var stk = Object.assign({}, store.stock || {}), ord = Object.assign({}, store.orders || {});
+  Object.keys(add).forEach(function (k) { stk[k] = (stk[k] || 0) + add[k]; });
+  Object.keys(addOrd).forEach(function (k) { ord[k] = (ord[k] || 0) + addOrd[k]; });
+  store.stock = stk; store.orders = ord;
+  store.supply = (store.supply || []).concat([{ t: Date.now(), items: add }]);
+  if (store.mode === 'db') store.db.doc('meta/shift').set({ startedAt: store.startedAt, stock: stk, orders: ord, float: store.float, supply: store.supply }).catch(dbFail('сохранить довоз'));
+  else lsSave();
+  renderStats();
+};
+store.setOrder = function (pid, sl) {
+  var o = Object.assign({}, store.orders);
+  if (sl > 0) o[pid] = sl; else delete o[pid];
+  store.orders = o;
+  if (store.mode === 'db') store.db.doc('meta/shift').set({ startedAt: store.startedAt, stock: store.stock, orders: o, float: store.float, supply: store.supply }).catch(dbFail('сохранить заказной'));
+  else lsSave();
+  renderStats();
+};
+function curSales() {
+  return store.sales.filter(function (s) { return s.t >= store.startedAt; }).sort(function (a, b) { return b.t - a.t; });
+}
+var msgT;
+function msg(text) {
+  [$('toast'), $('stat-msg')].forEach(function (e) { e.textContent = text; });
+  $('toast').hidden = !text;
+  clearTimeout(msgT);
+  if (text) msgT = setTimeout(function () { msg(''); }, 4500);
+}
+function pay(method) {
+  if (!cartTotal) return;
+  var t = Date.now();
+  var rec = { t: t, total: cartTotal, method: method, lines: cartRec };
+  var id = 's' + t.toString(36) + Math.random().toString(36).slice(2, 6);
+  PIES.forEach(function (p) { p.cnt = [0, 0, 0, 0]; });
+  openId = null;
+  store.add(id, rec);
+  render(); update();
+  msg('Записано: ' + money(rec.total) + ', ' + (method === 'card' ? 'карта' : method === 'writeoff' ? 'списание' : 'наличные'));
+}
+$('pay-cash').addEventListener('click', function () { pay('cash'); });
+$('pay-card').addEventListener('click', function () { pay('card'); });
+$('pay-wo').addEventListener('click', function () { pay('writeoff'); });
+
+var SHORT = ['куск.', 'четв.', 'пол.', 'цел.'];
+var lastStat = null, delArm = null, delT, saleTab = 'cash';
+function card(l, v, s, k) {
+  var c = el('div', 'card' + (k ? ' k-' + k : ''));
+  c.appendChild(el('span', 'cl', l));
+  c.appendChild(el('span', 'cv', v));
+  if (s) c.appendChild(el('span', 'cs', s));
+  return c;
+}
+function timeOf(t) { return new Date(t).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }); }
+function cntText(c) {
+  var a = [];
+  c.forEach(function (n, i) { if (n) a.push(n + ' ' + SHORT[i]); });
+  return a.join(' · ');
+}
+function salesWord(n) { return n + ' ' + plural(n, ['продажа', 'продажи', 'продаж']); }
+var actMode = 'sum';
+function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+function hm(t) { var d = new Date(t); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
+function activityChart(ss) {
+  var wrap = el('div', 'act');
+  wrap.appendChild(el('h2', 'stitle', 'Активность смены'));
+  if (!ss.length) { wrap.appendChild(el('p', 'empty', 'Продаж пока нет.')); return wrap; }
+  var seg = el('div', 'seg');
+  [['sum', 'Выручка'], ['n', 'Продажи']].forEach(function (m) {
+    var b = el('button', null, m[1]); b.type = 'button';
+    b.setAttribute('aria-pressed', actMode === m[0] ? 'true' : 'false');
+    b.addEventListener('click', function () { actMode = m[0]; renderStats(); });
+    seg.appendChild(b);
+  });
+  wrap.appendChild(seg);
+  var ts = ss.map(function (s) { return s.t; });
+  var t0 = Math.min.apply(null, ts), t1 = Math.max.apply(null, ts);
+  var step = (t1 - t0) <= 8 * 36e5 ? 30 * 6e4 : 60 * 6e4;
+  var d0 = new Date(t0); d0.setMinutes(step === 60 * 6e4 ? 0 : (d0.getMinutes() >= 30 ? 30 : 0), 0, 0);
+  var start = d0.getTime();
+  var nb = Math.floor((t1 - start) / step) + 1;
+  var b = [];
+  for (var i = 0; i < nb; i++) b.push({ n: 0, sum: 0 });
+  ss.forEach(function (s) { var k = Math.floor((s.t - start) / step); b[k].n++; b[k].sum += s.total; });
+  var key = actMode === 'sum' ? 'sum' : 'n';
+  var max = Math.max.apply(null, b.map(function (x) { return x[key]; })) || 1;
+  var pk = 0; b.forEach(function (x, i) { if (x[key] > b[pk][key]) pk = i; });
+  var W = 340, H = 150, L = 6, R = 6, T = 20, B = 22;
+  var bw = Math.min(34, (W - L - R) / nb), gap = Math.min(4, bw * .2);
+  var NS = 'http://www.w3.org/2000/svg';
+  function sv(tag, attrs, txt) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); if (txt != null) e.textContent = txt; return e; }
+  var svg = sv('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': 'График: ' + (actMode === 'sum' ? 'выручка' : 'число продаж') + ' по времени. Пик в ' + hm(start + pk * step) });
+  svg.appendChild(sv('line', { x1: L, x2: W - R, y1: H - B, y2: H - B, 'class': 'ax' }));
+  b.forEach(function (x, i) {
+    var h = x[key] ? Math.max(2, (H - B - T) * x[key] / max) : 0;
+    var bx = L + i * bw + gap / 2;
+    if (h) svg.appendChild(sv('rect', { x: bx, y: H - B - h, width: Math.max(1, bw - gap), height: h, rx: 2, 'class': 'cbar' + (i === pk ? ' peak' : '') }));
+    if (x[key] && (nb <= 10 || i === pk)) svg.appendChild(sv('text', { x: bx + (bw - gap) / 2, y: H - B - h - 4, 'text-anchor': 'middle', 'class': 'v' }, actMode === 'sum' ? String(Math.round(x.sum / 100)) : String(x.n)));
+    var every = nb > 12 ? 4 : nb > 5 ? 2 : 1;
+    if (i % every === 0) svg.appendChild(sv('text', { x: bx + (bw - gap) / 2, y: H - 6, 'text-anchor': 'middle' }, hm(start + i * step)));
+  });
+  wrap.appendChild(svg);
+  var pb = b[pk];
+  wrap.appendChild(el('p', 'peaktxt', 'Пик: ' + hm(start + pk * step) + '–' + hm(start + (pk + 1) * step) + ', ' + money(pb.sum) + ', ' + salesWord(pb.n) + '. Столбцы показывают ' + (actMode === 'sum' ? 'евро' : 'число продаж') + ' за ' + (step === 36e5 ? 'час' : '30 минут') + '.'));
+  return wrap;
+}
+function renderStats() {
+  computeLeft();
+  var all = curSales();
+  var ss = all.filter(function (s) { return s.method !== 'writeoff'; });
+  var wos = all.filter(function (s) { return s.method === 'writeoff'; });
+  var st = { n: ss.length, total: 0, cash: { n: 0, s: 0 }, card: { n: 0, s: 0 }, units: [0, 0, 0, 0], per: {} };
+  ss.forEach(function (s) {
+    st.total += s.total;
+    var m = s.method === 'card' ? st.card : st.cash;
+    m.n++; m.s += s.total;
+    (s.lines || []).forEach(function (l) {
+      st.units[l.sz] += l.q;
+      var o = st.per[l.n] || (st.per[l.n] = { n: l.n, c: [0, 0, 0, 0], sub: 0 });
+      o.c[l.sz] += l.q; o.sub += l.sub;
+    });
+  });
+  st.list = Object.keys(st.per).map(function (k) { return st.per[k]; }).sort(function (a, b) { return b.sub - a.sub; });
+  lastStat = st;
+  st.wo = { n: wos.length, sl: 0, s: 0 }; st.woPer = {};
+  wos.forEach(function (s) {
+    st.wo.s += s.total;
+    (s.lines || []).forEach(function (l) {
+      st.wo.sl += l.q * SL[l.sz];
+      var c = st.woPer[l.n] || (st.woPer[l.n] = [0, 0, 0, 0]);
+      c[l.sz] += l.q;
+    });
+  });
+  renderStock();
+  $('tab-shift').textContent = ss.length ? 'Смена · ' + ss.length : 'Смена';
+  var body = $('stat-body');
+  body.textContent = '';
+  if (!all.length) {
+    body.appendChild(el('p', 'empty', 'В этой смене продаж пока нет. Выберите пироги и нажмите «Наличные» или «Карта», продажа появится здесь.'));
+  } else {
+    var g1 = el('div', 'cards');
+    g1.appendChild(card('Выручка', money(st.total), salesWord(st.n)));
+    g1.appendChild(card('Средний чек', money(st.n ? Math.round(st.total / st.n) : 0)));
+    g1.appendChild(card('Наличные', money(st.cash.s), salesWord(st.cash.n), 'cash'));
+    g1.appendChild(card('Карта', money(st.card.s), salesWord(st.card.n), 'card'));
+    if (st.wo.n) g1.appendChild(card('Списано', st.wo.sl + ' куск.', money(st.wo.s)));
+    body.appendChild(g1);
+    body.appendChild(activityChart(ss));
+    body.appendChild(el('h2', 'stitle', 'Продано'));
+    var g2 = el('div', 'cards');
+    SIZES.forEach(function (sz, i) { if (i === 1 && !st.units[1]) return; g2.appendChild(card(i === 3 ? 'Целые' : sz.k.replace('Кусочек', 'Кусочки').replace('Четвертинка', 'Четвертинки').replace('Половинка', 'Половинки'), String(st.units[i]))); });
+    var eq = (st.units[0] + st.units[1] * 2 + st.units[2] * 4 + st.units[3] * 8) / 8;
+    g2.appendChild(card('В целых пирогах', eq.toLocaleString('ru-RU', { maximumFractionDigits: 1 }), 'для выпечки'));
+    body.appendChild(g2);
+    body.appendChild(el('h2', 'stitle', 'По пирогам'));
+    st.list.forEach(function (o) {
+      var r = el('div', 'prow');
+      var n = el('div', 'pn');
+      n.appendChild(el('b', null, o.n));
+      n.appendChild(el('span', null, cntText(o.c)));
+      r.appendChild(n);
+      r.appendChild(el('span', 'amt', money(o.sub)));
+      body.appendChild(r);
+    });
+    var groups = [['cash', 'Нал'], ['card', 'Карта']];
+    if (wos.length) groups.push(['writeoff', 'Списание']);
+    if (!groups.some(function (g) { return g[0] === saleTab; })) saleTab = 'cash';
+    body.appendChild(el('h2', 'stitle', 'Продажи'));
+    var tabs = el('div', 'stabs');
+    groups.forEach(function (g) {
+      var part = all.filter(function (s) { return s.method === g[0]; });
+      var sum = part.reduce(function (a, s) { return a + s.total; }, 0);
+      var tb = el('button', 'stab k-' + g[0]); tb.type = 'button';
+      tb.setAttribute('aria-pressed', String(saleTab === g[0]));
+      tb.appendChild(el('b', null, g[1]));
+      tb.appendChild(el('i', null, part.length + ' · ' + money(sum)));
+      tb.addEventListener('click', function () { saleTab = g[0]; renderStats(); });
+      tabs.appendChild(tb);
+    });
+    body.appendChild(tabs);
+    var shown = all.filter(function (s) { return s.method === saleTab; });
+    if (!shown.length) body.appendChild(el('p', 'empty', 'В этой группе продаж нет.'));
+    shown.forEach(function (s) {
+      var row = el('div', 'sale k-' + saleTab);
+      var top = el('div', 'srow');
+      var left = el('div', 'sl');
+      left.appendChild(el('span', 'tm', timeOf(s.t)));
+      left.appendChild(el('span', 'amt', money(s.total)));
+      top.appendChild(left);
+      var arm = delArm === s.id;
+      var del = el('button', 'mini', arm ? 'Точно удалить?' : 'Удалить');
+      del.type = 'button';
+      del.addEventListener('click', function () {
+        if (arm) { delArm = null; store.del(s.id); return; }
+        delArm = s.id; clearTimeout(delT);
+        delT = setTimeout(function () { delArm = null; renderStats(); }, 4000);
+        renderStats();
+      });
+      top.appendChild(del);
+      row.appendChild(top);
+      row.appendChild(el('div', 'sdet', (s.lines || []).map(function (l) { return l.q + ' ' + SHORT[l.sz] + ' ' + l.n; }).join(', ')));
+      body.appendChild(row);
+    });
+  }
+  $('store-note').textContent = (store.mode === 'db'
+    ? 'Продажи хранятся на сервере и видны с любого вашего устройства. Закрытая смена остаётся в базе, в итогах показана только текущая.'
+    : 'Продажи хранятся только в этом браузере. Если очистить данные сайта, они пропадут, поэтому в конце смены нажмите «Скопировать итоги».')
+    + (store.note ? ' ' + store.note : '');
+  render();
+  if (typeof cashSync === 'function') cashSync(false);
+  checkDialog();
+}
+function shiftText() {
+  var st = lastStat;
+  var L = ['Пироги «Николай», смена ' + new Date().toLocaleDateString('ru-RU')];
+  L.push('Продаж: ' + st.n + ', выручка: ' + money(st.total) + (st.n ? ', средний чек: ' + money(Math.round(st.total / st.n)) : ''));
+  L.push('Наличные: ' + money(st.cash.s) + ' (' + st.cash.n + ')');
+  L.push('Карта: ' + money(st.card.s) + ' (' + st.card.n + ')');
+  if (store.float != null) L.push('Разменка: ' + money(store.float));
+  if (st.wo.n) L.push('Списание: ' + Object.keys(st.woPer).map(function (k) { return k + ' ' + cntText(st.woPer[k]); }).join(', '));
+  var os = Object.keys(store.orders || {}).filter(function (k) { return store.orders[k] > 0; });
+  if (os.length) L.push('Заказные: ' + os.map(function (k) { return PIES[k].n + ' ' + leftText(store.orders[k]); }).join(', '));
+  (store.supply || []).forEach(function (d) { L.push('Довоз ' + timeOf(d.t) + ': ' + Object.keys(d.items).map(function (k) { return (PIES[k] ? PIES[k].n : '?') + ' ' + leftText(d.items[k]); }).join(', ')); });
+  var u = [];
+  st.units.forEach(function (n, i) { if (n) u.push(n + ' ' + plural(n, SIZES[i].f)); });
+  if (u.length) L.push('Продано: ' + u.join(', '));
+  st.list.forEach(function (o) { L.push('— ' + o.n + ': ' + cntText(o.c) + ' = ' + money(o.sub)); });
+  return L.join('\n');
+}
+$('copy').addEventListener('click', function () {
+  var text = shiftText();
+  var box = $('copybox');
+  function fallback() { box.value = text; box.hidden = false; box.focus(); box.select(); msg('Выделите текст и скопируйте вручную'); }
+  try {
+    navigator.clipboard.writeText(text).then(function () { box.hidden = true; msg('Итоги скопированы'); }, fallback);
+  } catch (e) { fallback(); }
+});
+var closeArm = false, closeT;
+$('close').addEventListener('click', function () {
+  var b = this;
+  if (!closeArm) {
+    closeArm = true; b.textContent = 'Нажмите ещё раз, чтобы закрыть смену';
+    closeT = setTimeout(function () { closeArm = false; b.textContent = 'Закрыть смену'; }, 4000);
+    return;
+  }
+  clearTimeout(closeT); closeArm = false; b.textContent = 'Закрыть смену';
+  store.close();
+  msg('Смена закрыта, итоги обнулены');
+});
+
+function initStore() {
+  var cl = window.claude;
+  function local() { store.mode = 'local'; lsLoad(); shiftReady = true; renderStats(); }
+  if (!cl || !cl.use) { local(); return; }
+  cl.use('db').then(function (db) {
+    if (!db) { local(); return; }
+    store.mode = 'db'; store.db = db;
+    var timer = setTimeout(function () {
+      if (!store.loaded) { store.note = 'Хранилище пока не отвечает, итоги могут быть неполными.'; renderStats(); }
+    }, 10000);
+    function fail(e) {
+      clearTimeout(timer);
+      store.note = 'Хранилище недоступно, продажи пишутся в этом браузере.';
+      local();
+    }
+    db.doc('meta/shift').onSnapshot(function (s) {
+      var d = s.exists ? s.data() : null;
+      store.startedAt = (d && d.startedAt) || 0;
+      store.stock = (d && d.stock) || null;
+      store.orders = (d && d.orders) || {};
+      store.float = (d && d.float != null) ? d.float : null;
+      store.supply = (d && d.supply) || [];
+      if (!(s.metadata && s.metadata.fromCache)) shiftReady = true;
+      else setTimeout(function () { shiftReady = true; renderStats(); }, 2500);
+      renderStats();
+    }, fail);
+    db.collection('sales').onSnapshot(function (snap) {
+      store.sales = snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); });
+      if (!snap.metadata.fromCache) { store.loaded = true; store.note = ''; clearTimeout(timer); }
+      renderStats();
+    }, fail);
+  }, local);
+}
+
+// ---- shift stock: what was taken on the shift, what is left, entry dialog ----
+var SL = [1, 2, 4, 8]; // slices per size
+var leftMap = {}, modalMode = null, dismissedStart = false, soldKey = '';
+function stockOn() { return !!store.stock; }
+// share of the pie left from what was taken on the shift: under 50% is orange, under 30% is red
+function stockLevel(pid) {
+  var S = store.stock ? (store.stock[pid] || 0) : 0;
+  if (!S) return '';
+  var l = leftMap[pid] || 0, r = l / S;
+  return (l <= 0 || r < 0.3) ? 'crit' : (r < 0.5 ? 'low' : '');
+}
+function computeLeft() {
+  leftMap = {};
+  if (!store.stock) return;
+  Object.keys(store.stock).forEach(function (k) { leftMap[k] = store.stock[k]; });
+  curSales().forEach(function (s) {
+    (s.lines || []).forEach(function (l) { leftMap[l.pid] = (leftMap[l.pid] || 0) - l.q * SL[l.sz]; });
+  });
+}
+function totalLeft() {
+  var t = 0;
+  Object.keys(leftMap).forEach(function (k) { t += Math.max(0, leftMap[k]); });
+  return t;
+}
+function leftText(s) {
+  var w = Math.floor(s / 8), r = s % 8, a = [];
+  if (w) a.push(w + ' цел.');
+  if (r) a.push(r + ' куск.');
+  return a.join(' ') || '0';
+}
+function sliceValue(pid, sl) { var p = PIES[pid]; return p ? Math.round(p.w / 8 * sl) : 0; }
+function piesText(sl) { return (sl / 8).toLocaleString('ru-RU', { maximumFractionDigits: 2 }) + ' пир.'; }
+function fmtN(v) { return String(Math.round(v * 1000) / 1000).replace('.', ','); }
+function sigStock() { return store.startedAt + ':' + JSON.stringify(store.stock || {}); }
+
+function renderStock() {
+  var box = $('stock-box');
+  box.textContent = '';
+  if (!store.stock) {
+    var r = el('div', 'card');
+    r.appendChild(el('span', 'cl', 'Состав смены'));
+    r.appendChild(el('span', 'cs', 'Не задан, остатки не считаются.'));
+    var b = el('button', 'reset', 'Вход в смену'); b.type = 'button';
+    b.addEventListener('click', function () { openModal('start'); });
+    r.appendChild(b);
+    box.appendChild(r);
+    return;
+  }
+  var tk = 0, tv = 0, lk = 0, lv = 0, rows = [];
+  PIES.forEach(function (p) {
+    var s = store.stock[p.id];
+    if (!s) return;
+    var l = leftMap[p.id] || 0;
+    tk += s; tv += sliceValue(p.id, s);
+    lk += Math.max(0, l); lv += sliceValue(p.id, Math.max(0, l));
+    rows.push([p.n, l, p.id]);
+  });
+  var g = el('div', 'cards');
+  g.appendChild(card('Взято на смену', piesText(tk), money(tv)));
+  g.appendChild(card('Осталось', piesText(lk), money(lv)));
+  box.appendChild(g);
+  box.appendChild(el('h2', 'stitle', 'Остатки'));
+  rows.forEach(function (x) {
+    var row = el('div', 'prow');
+    row.appendChild(el('span', null, x[0] + ((store.orders && store.orders[x[2]]) ? ' (заказной ' + leftText(store.orders[x[2]]) + ')' : '')));
+    row.appendChild(el('span', 'amt ' + stockLevel(x[2]), x[1] > 0 ? leftText(x[1]) : 'нет'));
+    box.appendChild(row);
+  });
+  if (store.supply && store.supply.length) {
+    box.appendChild(el('h2', 'stitle', 'Довозы'));
+    store.supply.forEach(function (d) {
+      var ks = Object.keys(d.items);
+      var tot = ks.reduce(function (a, k) { return a + d.items[k]; }, 0);
+      var r = el('div', 'prow');
+      var n = el('div', 'pn');
+      n.appendChild(el('b', null, timeOf(d.t) + ' · ' + piesText(tot)));
+      n.appendChild(el('span', null, ks.map(function (k) { return (PIES[k] ? PIES[k].n : '?') + ' ' + leftText(d.items[k]); }).join(', ')));
+      r.appendChild(n);
+      box.appendChild(r);
+    });
+  }
+  var eb = el('button', 'mini', 'Изменить состав смены'); eb.type = 'button';
+  eb.addEventListener('click', function () { openModal('edit'); });
+  box.appendChild(eb);
+  var sb2 = el('button', 'mini', 'Довоз пирогов'); sb2.type = 'button';
+  sb2.addEventListener('click', function () { openModal('add'); });
+  box.appendChild(sb2);
+}
+
+function checkDialog() {
+  if (!shiftReady || modalMode) return;
+  if (!store.stock) { if (!dismissedStart) openModal('start'); return; }
+  if (totalLeft() <= 0 && soldKey !== sigStock()) openModal('soldout');
+}
+function sumUp() {
+  var sl = 0, val = 0, os = 0, bad = false;
+  PIES.forEach(function (p) {
+    var n = Math.round(num($('m-' + p.id).value) * 8);
+    var o = Math.round(num($('o-' + p.id).value) * 8);
+    if (n > 0) { sl += n; val += sliceValue(p.id, n); }
+    if (o > 0) os += o;
+    var row = $('m-' + p.id).closest('.mrow');
+    row.classList.toggle('on', n > 0);
+    row.classList.toggle('hasord', o > 0);
+    row.classList.toggle('bad', o > n);
+    if (o > n) bad = true;
+  });
+  $('m-sum').textContent = 'Всего: ' + piesText(sl) + ' · ' + money(val) + (os ? ' · заказных: ' + piesText(os) : '') + (bad ? '. Заказных больше, чем взято' : '');
+}
+function buildList() {
+  var box = $('m-list');
+  box.textContent = '';
+  var mh = el('div', 'mrow mh');
+  mh.appendChild(el('span', null, 'Пирог')); mh.appendChild(el('span', null, 'Взято, цел.')); mh.appendChild(el('span', null, 'Заказ'));
+  box.appendChild(mh);
+  [['salty', 'Несладкие'], ['sweet', 'Сладкие']].forEach(function (g) {
+    box.appendChild(el('h3', 'stitle', g[1]));
+    PIES.filter(function (p) { return p.c === g[0]; }).forEach(function (p) {
+      var row = el('div', 'mrow');
+      var lab = el('label', 'mn', p.n); lab.htmlFor = 'm-' + p.id;
+      var st = el('div', 'step');
+      var inp = document.createElement('input');
+      inp.id = 'm-' + p.id; inp.type = 'text'; inp.inputMode = 'decimal'; inp.placeholder = '0'; inp.autocomplete = 'off';
+      inp.value = draft[p.id] ? fmtN(draft[p.id]) : '';
+      inp.setAttribute('aria-label', 'Пирогов на смену: ' + p.n);
+      var minus = el('button', null, '−'); minus.type = 'button';
+      var plus = el('button', 'plus', '+'); plus.type = 'button';
+      minus.setAttribute('aria-label', 'Меньше: ' + p.n);
+      plus.setAttribute('aria-label', 'Больше: ' + p.n);
+      function setV(v) { inp.value = v > 0 ? fmtN(v) : ''; sumUp(); }
+      minus.addEventListener('click', function () { setV(Math.max(0, Math.ceil(num(inp.value) - 1))); });
+      plus.addEventListener('click', function () { setV(Math.floor(num(inp.value)) + 1); });
+      inp.addEventListener('input', sumUp);
+      st.appendChild(minus); st.appendChild(inp); st.appendChild(plus);
+      var oin = document.createElement('input');
+      oin.id = 'o-' + p.id; oin.type = 'text'; oin.inputMode = 'decimal'; oin.placeholder = '0'; oin.autocomplete = 'off'; oin.className = 'oin';
+      oin.value = draftO[p.id] ? fmtN(draftO[p.id]) : '';
+      oin.setAttribute('aria-label', 'Из них заказных: ' + p.n);
+      oin.addEventListener('input', sumUp);
+      row.appendChild(lab); row.appendChild(st); row.appendChild(oin);
+      box.appendChild(row);
+    });
+  });
+}
+var ALIAS = [[/курник/g, 'курица рис грибы'], [/кана/g, 'курица']];
+function matchPie(name) {
+  var t = norm(name);
+  ALIAS.forEach(function (a) { t = t.replace(a[0], a[1]); });
+  var ws = words(t).filter(function (w) { return STOP.indexOf(w) < 0; }).map(stem);
+  if (!ws.length) return null;
+  var best = null, bs = 99;
+  PIES.forEach(function (p) {
+    var pw = words(p.n).filter(function (w) { return STOP.indexOf(w) < 0; });
+    var ok = ws.every(function (w) { return pw.some(function (x) { return x.indexOf(w) === 0; }); });
+    if (!ok) return;
+    var sc = pw.length - ws.length;
+    if (sc < bs) { bs = sc; best = p; }
+  });
+  return best;
+}
+function parseList(text) {
+  var got = {}, ords = {}, bad = [];
+  text.split(/\n+/).forEach(function (line) {
+    line = line.trim();
+    if (!line || /пирог|всего|итого/i.test(line)) return;
+    var on = 0, om = line.match(/\(?\s*(?:заказн\w*|заказ\w*|зак\.?)\s*[:=\-]?\s*(\d+(?:[.,]\d+)?)\s*\)?/i);
+    if (om) { on = num(om[1]); line = line.replace(om[0], ' ').trim(); }
+    var m = line.match(/^(.*?)[\s:=\-–—x×*]*(\d+(?:[.,]\d+)?)\s*(?:шт\.?|пир\w*)?\s*$/i) || line.match(/^(\d+(?:[.,]\d+)?)\s*(?:шт\.?|пир\w*)?[\s:=\-–—x×*]*(.+)$/i);
+    if (!m) { bad.push(line); return; }
+    var name, n;
+    if (/^\d/.test(m[1]) && m[2] && !/^\d/.test(m[2])) { n = num(m[1]); name = m[2]; } else { name = m[1]; n = num(m[2]); }
+    var p = name.trim() ? matchPie(name) : null;
+    if (!p || !(n > 0)) { bad.push(line); return; }
+    got[p.id] = (got[p.id] || 0) + n;
+    if (on > 0) ords[p.id] = (ords[p.id] || 0) + on;
+  });
+  return { got: got, ords: ords, bad: bad };
+}
+$('m-fill').addEventListener('click', function () {
+  var r = parseList($('m-text').value), kinds = 0, sum = 0, res = $('m-pres');
+  PIES.forEach(function (p) {
+    var v = r.got[p.id] || 0;
+    $('m-' + p.id).value = v > 0 ? fmtN(v) : '';
+    $('o-' + p.id).value = r.ords[p.id] > 0 ? fmtN(r.ords[p.id]) : '';
+    if (v > 0) { kinds++; sum += v; }
+  });
+  sumUp();
+  res.className = 'm-pres' + (r.bad.length ? ' bad' : '');
+  res.textContent = kinds ? 'Заполнено: ' + kinds + ' видов, ' + fmtN(sum) + ' пирогов.' + (r.bad.length ? ' Не распознано: ' + r.bad.join('; ') : ' Проверьте список ниже и нажмите «Начать смену».') : 'Ничего не распознано. Пишите по строке: «Говядина 4».';
+});
+var draft = {}, draftO = {};
+function openModal(mode) {
+  modalMode = mode;
+  var soldout = mode === 'soldout';
+  draft = {}; draftO = {};
+  if (mode === 'edit' && store.stock) Object.keys(store.stock).forEach(function (k) { draft[k] = store.stock[k] / 8; draftO[k] = ((store.orders || {})[k] || 0) / 8; });
+  $('m-title').textContent = soldout ? 'Пироги закончились' : mode === 'add' ? 'Довоз пирогов' : mode === 'edit' ? 'Состав смены' : 'Вход в смену';
+  $('m-sub').textContent = soldout
+    ? 'Всё, что брали на смену, продано. Посмотрите итоги и начните новую смену.'
+    : mode === 'add'
+      ? 'Сколько целых пирогов привезли? Впишите только привезённое: оно добавится к остатку этой смены. Продажи и разменка не меняются.'
+    : mode === 'edit'
+      ? 'Исправьте, сколько целых пирогов взято на смену. Записанные продажи сохранятся.'
+      : 'Сколько целых пирогов каждого вида вы берёте на смену? Пустое поле значит ноль. Можно писать доли: 0,25 это 2 кусочка.';
+  $('modal').classList.toggle('compact', soldout);
+  $('m-list').hidden = soldout;
+  $('m-paste').hidden = soldout;
+  $('m-float').hidden = soldout || mode === 'add';
+  $('m-flok-w').hidden = mode === 'edit';
+  $('m-flok').checked = false;
+  $('m-fl').value = store.float != null ? fmtN(store.float / 100) : (mode === 'edit' ? '' : '80');
+  $('m-text').value = ''; $('m-pres').textContent = ''; $('m-pres').className = 'm-pres';
+  $('m-foot').hidden = soldout;
+  $('m-sold').hidden = !soldout;
+  if (!soldout) {
+    buildList();
+    $('m-skip').textContent = mode === 'edit' || mode === 'add' ? 'Отмена' : mode === 'new' ? 'Не сейчас' : 'Пропустить';
+    $('m-go').textContent = mode === 'add' ? 'Добавить к остатку' : mode === 'edit' ? 'Сохранить' : 'Начать смену';
+    sumUp();
+  }
+  $('modal').hidden = false;
+  document.body.style.overflow = 'hidden';
+  (soldout ? $('m-new') : $('m-go')).focus();
+}
+function closeModal() {
+  modalMode = null;
+  $('modal').hidden = true;
+  document.body.style.overflow = '';
+}
+$('m-skip').addEventListener('click', function () {
+  if (modalMode === 'start') dismissedStart = true;
+  if (modalMode === 'new') soldKey = sigStock();
+  closeModal();
+});
+$('m-go').addEventListener('click', function () {
+  var stk = {}, ord = {}, any = false, bad = false;
+  PIES.forEach(function (p) {
+    var sl = Math.round(num($('m-' + p.id).value) * 8);
+    var o = Math.round(num($('o-' + p.id).value) * 8);
+    if (sl > 0) { stk[p.id] = sl; any = true; }
+    if (o > 0) { if (o > sl) bad = true; ord[p.id] = o; }
+  });
+  if (!any) { $('m-sum').textContent = 'Впишите хотя бы один пирог'; return; }
+  if (bad) { sumUp(); return; }
+  if (modalMode === 'add') {
+    closeModal();
+    store.addSupply(stk, ord);
+    msg('Довоз добавлен: ' + piesText(Object.keys(stk).reduce(function (a, k) { return a + stk[k]; }, 0)));
+    return;
+  }
+  var edit = modalMode === 'edit';
+  var fl = $('m-fl').value.trim() === '' ? null : Math.round(num($('m-fl').value) * 100);
+  if (!edit && (fl == null || !$('m-flok').checked)) { $('m-sum').textContent = 'Пересчитайте разменку: впишите сумму и поставьте галочку'; $('m-fl').focus(); return; }
+  closeModal();
+  store.begin(stk, edit, ord, fl);
+  msg(edit ? 'Состав смены сохранён' : 'Смена начата');
+});
+$('m-stats').addEventListener('click', function () { soldKey = sigStock(); closeModal(); showView('shift'); });
+$('m-new').addEventListener('click', function () { openModal('new'); });
+$('m-sup').addEventListener('click', function () { closeModal(); openModal('add'); });
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape' && modalMode && modalMode !== 'soldout') $('m-skip').click();
+});
+
+// ---- общая касса: typed by hand, kept in this browser for the day ----
+var CASH_LS = 'pirogi-nikolay-cash-v1';
+function dayKey() { var d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+function num(s) { var v = parseFloat(String(s).replace(/\s/g, '').replace(',', '.')); return isFinite(v) ? v : 0; }
+var CA = { card: true, cash: true, wo: true };
+var CF = { card: 'c-card', cash: 'c-cash', wo: 'c-wo' };
+var CBASE = { card: 'по терминалу', cash: 'наличные на руках', wo: 'по цене пирогов, в общую не входит' };
+function eurStr(c) { return c ? (c / 100).toFixed(2).replace('.', ',') : ''; }
+function autoVal(f) { var st = lastStat; if (!st) return 0; return f === 'card' ? st.card.s : f === 'cash' ? st.cash.s : (st.wo ? st.wo.s : 0); }
+function floatSync() {
+  var inp = $('c-float');
+  if (document.activeElement !== inp) inp.value = store.float != null ? fmtN(store.float / 100) : '';
+  $('c-float-s').textContent = store.float != null ? 'дали на старте смены' : 'не задана: пересчитайте и впишите';
+}
+function cashSync(save) {
+  floatSync();
+  Object.keys(CF).forEach(function (f) {
+    var inp = $(CF[f]);
+    if (CA[f]) inp.value = eurStr(autoVal(f));
+    $(CF[f] + '-s').textContent = CBASE[f] + (CA[f] ? ' · из смены' : ' · вручную');
+    var r = $(CF[f] + '-r');
+    r.hidden = CA[f];
+    r.textContent = 'вернуть из смены: ' + money(autoVal(f));
+  });
+  cashCalc(save);
+}
+function cashCalc(save) {
+  var card = num($('c-card').value), cash = num($('c-cash').value), exp = num($('c-exp').value);
+  var total = card + cash + exp, flt = num($('c-float').value);
+  $('c-drawer').textContent = money(Math.round((flt + cash - exp) * 100));
+  $('c-total').textContent = money(Math.round(total * 100));
+  $('c-rest').textContent = money(Math.round((total - exp) * 100));
+  if (save) {
+    try {
+      localStorage.setItem(CASH_LS, JSON.stringify({ day: dayKey(), date: $('c-date').value, card: $('c-card').value, cash: $('c-cash').value, exp: $('c-exp').value, wo: $('c-wo').value, auto: CA }));
+    } catch (e) {}
+  }
+}
+function cashLoad() {
+  var d = null;
+  try { d = JSON.parse(localStorage.getItem(CASH_LS) || 'null'); } catch (e) {}
+  if (d && d.day === dayKey()) {
+    $('c-date').value = d.date || new Date().toLocaleDateString('ru-RU');
+    $('c-card').value = d.card || ''; $('c-cash').value = d.cash || ''; $('c-exp').value = d.exp || ''; $('c-wo').value = d.wo || '';
+    var a = d.auto || {};
+    CA.card = d.auto ? a.card !== false : !d.card; CA.cash = d.auto ? a.cash !== false : !d.cash; CA.wo = d.auto ? a.wo !== false : !d.wo;
+  } else {
+    $('c-date').value = new Date().toLocaleDateString('ru-RU');
+  }
+  cashCalc(false);
+}
+['c-date', 'c-exp'].forEach(function (id) {
+  $(id).addEventListener('input', function () { cashCalc(true); });
+});
+$('c-float').addEventListener('input', function () { cashCalc(false); });
+$('c-float').addEventListener('change', function () {
+  var v = this.value.trim() === '' ? null : Math.round(num(this.value) * 100);
+  store.setFloat(v); cashSync(false);
+});
+Object.keys(CF).forEach(function (f) {
+  $(CF[f]).addEventListener('input', function () { CA[f] = false; cashSync(true); });
+  $(CF[f] + '-r').addEventListener('click', function () { CA[f] = true; cashSync(true); });
+});
+$('c-clear').addEventListener('click', function () {
+  CA.card = CA.cash = CA.wo = true; $('c-exp').value = '';
+  $('c-date').value = new Date().toLocaleDateString('ru-RU');
+  cashSync(true);
+});
+cashLoad();
+
+render(); update(); layout(); renderStats(); cashSync(false); initStore();
+</script>
+
+</body></html>
