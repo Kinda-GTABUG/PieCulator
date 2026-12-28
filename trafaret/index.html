@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Трафарет через камеру</title>
+<style>
+:root{color-scheme:dark;--bg:#17181a;--ink:#f6f4ef;--mark:#ff5b3a}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,Roboto,sans-serif;display:flex;flex-direction:column;-webkit-user-select:none;user-select:none}
+#stage{position:relative;flex:1;overflow:hidden;touch-action:none;background:#ece8df}
+#video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#pic{position:absolute;left:50%;top:50%;transform-origin:center;pointer-events:none}
+#grid{position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,transparent calc(50% - .5px),#ff5b3a 0,#ff5b3a calc(50% + .5px),transparent 0),linear-gradient(transparent calc(50% - .5px),#ff5b3a 0,#ff5b3a calc(50% + .5px),transparent 0),repeating-linear-gradient(90deg,#0005 0 1px,transparent 1px 12.5%),repeating-linear-gradient(#0005 0 1px,transparent 1px 12.5%)}
+#note{position:absolute;left:16px;right:16px;top:calc(16px + env(safe-area-inset-top,0px));max-width:480px;margin:auto;background:#17181aeb;border-radius:14px;padding:14px 16px}
+#note p{margin:0 0 10px}
+#unlock{position:absolute;right:16px;bottom:calc(20px + env(safe-area-inset-bottom,0px));background:#17181ad9}
+#panel{padding:12px max(16px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));display:grid;gap:8px}
+.row{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
+button,.file{font:inherit;min-height:44px;padding:9px 14px;border:0;border-radius:12px;background:#2e3034;color:var(--ink);white-space:nowrap;flex:none;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:#17181a}
+.main{background:var(--mark);color:#1b0b06;font-weight:650;flex:1 0 auto;text-align:center}
+:focus-visible,.file:focus-within{outline:3px solid #8fc7ff;outline-offset:-3px}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+label.sl{display:grid;grid-template-columns:118px 1fr;align-items:center;min-height:36px}
+input[type=range]{width:100%;height:32px;accent-color:var(--mark)}
+</style>
+</head>
+<body>
+<div id="stage">
+  <video id="video" autoplay playsinline muted></video>
+  <canvas id="pic"></canvas>
+  <div id="grid" hidden></div>
+  <div id="note"><p id="msg">Закрепи телефон над бумагой и включи камеру. Рисунок наложится на лист, останется обвести.</p><button class="main" id="start">Включить камеру</button></div>
+  <button id="unlock" hidden>Разблокировать</button>
+</div>
+<div id="panel">
+  <label class="sl" for="op"><span>Прозрачность</span><input type="range" id="op" min="0" max="95" value="40"></label>
+  <label class="sl" for="det" id="detRow"><span>Детали</span><input type="range" id="det" min="1" max="100" value="55"></label>
+  <div class="row">
+    <button id="edge" aria-pressed="false">Контур</button>
+    <button id="red" aria-pressed="false">Красные линии</button>
+    <button id="flip" aria-pressed="false">Зеркально</button>
+    <button id="gridB" aria-pressed="false">Сетка</button>
+    <button id="torch" aria-pressed="false" hidden>Фонарик</button>
+    <button id="reset">По центру</button>
+  </div>
+  <div class="row">
+    <label class="file">Выбрать картинку<input type="file" id="file" accept="image/*"></label>
+    <button class="main" id="lock">Закрепить</button>
+  </div>
+</div>
+<script>
+{
+const $=i=>document.getElementById(i), stage=$('stage'), pic=$('pic'), video=$('video'), ctx=pic.getContext('2d',{willReadFrequently:true});
+let src=document.createElement('canvas'), mag=null, pos={x:0,y:0,s:1,r:0}, locked=false, track=null, wake=null;
+const on=id=>$(id).getAttribute('aria-pressed')==='true';
+const say=(t,btn)=>{$('msg').textContent=t;$('start').hidden=!btn;$('note').hidden=false};
+
+// Пример: кот, чтобы приложением можно было пользоваться сразу
+function sample(){
+  src.width=700;src.height=800;const c=src.getContext('2d');
+  c.lineWidth=9;c.lineCap=c.lineJoin='round';c.strokeStyle='#1d1d1f';
+  const p=(d,f)=>{const q=new Path2D(d);if(f){c.fillStyle=f;c.fill(q)}c.stroke(q)};
+  p('M500 690C650 700 660 540 600 480C570 450 530 480 560 520C600 580 560 630 490 620','#f3a65a');
+  p('M220 400C130 520 130 740 230 740H480C580 740 570 520 480 400Z','#f3a65a');
+  p('M170 110L190 270C130 400 230 470 350 470C470 470 570 400 510 270L530 110L420 180Q350 160 280 180Z','#f3a65a');
+  p('M290 740V600M410 740V600M255 740q18-22 36 0M410 740q18-22 36 0');
+  p('M270 270a18 26 0 1 0 1 0M430 270a18 26 0 1 0 1 0','#1d1d1f');
+  p('M330 350H370L350 372Z','#e8746a');
+  p('M350 372V390Q325 415 300 395M350 390Q375 415 400 395M230 350L120 330M230 375L120 390M470 350L580 330M470 375L580 390M350 185V230M315 190V220M385 190V220');
+}
+function load(){
+  const w=src.width,h=src.height,d=src.getContext('2d').getImageData(0,0,w,h).data,g=new Float32Array(w*h),b=new Float32Array(w*h);
+  for(let i=0;i<g.length;i++){const a=d[i*4+3]/255;g[i]=(d[i*4]*.3+d[i*4+1]*.59+d[i*4+2]*.11)*a+255*(1-a)}
+  for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const i=y*w+x;b[i]=(g[i]*4+2*(g[i-1]+g[i+1]+g[i-w]+g[i+w])+g[i-w-1]+g[i-w+1]+g[i+w-1]+g[i+w+1])/16}
+  mag=new Float32Array(w*h);
+  for(let y=2;y<h-2;y++)for(let x=2;x<w-2;x++){const i=y*w+x;
+    const gx=b[i-w+1]+2*b[i+1]+b[i+w+1]-b[i-w-1]-2*b[i-1]-b[i+w-1], gy=b[i+w-1]+2*b[i+w]+b[i+w+1]-b[i-w-1]-2*b[i-w]-b[i-w+1];
+    mag[i]=Math.hypot(gx,gy)}
+  pic.width=w;pic.height=h;draw();center();
+}
+function draw(){
+  const w=pic.width,h=pic.height;ctx.clearRect(0,0,w,h);
+  $('detRow').style.display=$('red').style.display=on('edge')?'':'none';
+  if(!on('edge')){ctx.drawImage(src,0,0);return}
+  const im=ctx.createImageData(w,h),t=260-$('det').value*2.45,c=on('red')?[225,20,20]:[0,0,0];
+  for(let i=0;i<mag.length;i++){im.data[i*4]=c[0];im.data[i*4+1]=c[1];im.data[i*4+2]=c[2];im.data[i*4+3]=Math.max(0,Math.min(255,(mag[i]-t)*5))}
+  ctx.putImageData(im,0,0);
+}
+function place(){
+  pic.style.transform=`translate(-50%,-50%) translate(${pos.x}px,${pos.y}px) rotate(${pos.r}rad) scale(${pos.s*(on('flip')?-1:1)},${pos.s})`;
+  pic.style.opacity=1-$('op').value/100;
+}
+function center(){pos={x:0,y:0,r:0,s:Math.min(stage.clientWidth/pic.width,stage.clientHeight/pic.height)*.8};place()}
+
+$('file').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;const u=URL.createObjectURL(f),im=new Image();
+  try{im.src=u;await im.decode();const k=Math.min(1,1200/Math.max(im.naturalWidth,im.naturalHeight));
+    src=document.createElement('canvas');src.width=Math.max(8,Math.round(im.naturalWidth*k));src.height=Math.max(8,Math.round(im.naturalHeight*k));
+    src.getContext('2d').drawImage(im,0,0,src.width,src.height);load()}
+  catch{say('Не удалось открыть этот файл. Попробуй JPG или PNG.',!track)}
+  URL.revokeObjectURL(u);e.target.value='';
+};
+
+// Один палец двигает, два масштабируют и поворачивают
+const pts=new Map();
+stage.addEventListener('pointerdown',e=>{if(locked||e.target.closest('button,#note'))return;stage.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY])});
+stage.addEventListener('pointermove',e=>{
+  if(!pts.has(e.pointerId)||locked)return;
+  const old=[...pts.values()].slice(0,2);pts.set(e.pointerId,[e.clientX,e.clientY]);const now=[...pts.values()].slice(0,2);
+  if(now.length===1){pos.x+=now[0][0]-old[0][0];pos.y+=now[0][1]-old[0][1]}
+  else{
+    const m=p=>({x:(p[0][0]+p[1][0])/2,y:(p[0][1]+p[1][1])/2,d:Math.hypot(p[1][0]-p[0][0],p[1][1]-p[0][1])||1,a:Math.atan2(p[1][1]-p[0][1],p[1][0]-p[0][0])}),A=m(old),B=m(now);
+    const ns=Math.max(.03,Math.min(12,pos.s*B.d/A.d)),k=ns/pos.s,da=B.a-A.a,r=stage.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
+    const vx=pos.x-(A.x-cx),vy=pos.y-(A.y-cy),C=Math.cos(da)*k,S=Math.sin(da)*k;
+    pos.x=B.x-cx+vx*C-vy*S;pos.y=B.y-cy+vx*S+vy*C;pos.s=ns;pos.r+=da;
+  }
+  place();
+});
+for(const n of['pointerup','pointercancel'])stage.addEventListener(n,e=>pts.delete(e.pointerId));
+stage.addEventListener('wheel',e=>{if(locked)return;e.preventDefault();pos.s=Math.max(.03,Math.min(12,pos.s*Math.exp(-e.deltaY/500)));place()},{passive:false});
+
+const toggle=(id,fn)=>$(id).onclick=()=>{$(id).setAttribute('aria-pressed',!on(id));fn()};
+toggle('edge',draw);toggle('red',draw);toggle('flip',place);toggle('gridB',()=>$('grid').hidden=!on('gridB'));
+toggle('torch',()=>track?.applyConstraints({advanced:[{torch:on('torch')}]}).catch(()=>{$('torch').hidden=true}));
+$('op').oninput=place;$('det').oninput=draw;$('reset').onclick=center;
+
+async function awake(){try{wake=await navigator.wakeLock?.request('screen')}catch{}}
+// Панель остаётся на месте (только невидима), чтобы рисунок и видео не сдвинулись
+function setLock(v){locked=v;pts.clear();$('panel').style.visibility=v?'hidden':'';$('unlock').hidden=!v;if(v){$('note').hidden=true;awake()}else{wake?.release();wake=null;if(!track)$('note').hidden=false}}
+$('lock').onclick=()=>setLock(true);$('unlock').onclick=()=>setLock(false);
+
+async function camera(){
+  if(!navigator.mediaDevices?.getUserMedia){say('Здесь камера недоступна: страницу нужно открыть в браузере по адресу https://. Пока можно положить тонкую бумагу прямо на экран и обводить.',false);return}
+  try{
+    const s=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}});
+    track=s.getVideoTracks()[0];video.srcObject=s;$('note').hidden=true;await video.play().catch(()=>{});
+    $('torch').hidden=!track.getCapabilities?.().torch;$('torch').setAttribute('aria-pressed','false');
+    track.onended=()=>{track=null;$('torch').hidden=true;say('Камера остановилась.',true)};
+  }catch(e){say(e.name==='NotAllowedError'?'Нет доступа к камере. Разреши её для этого сайта в настройках браузера и нажми ещё раз.':e.name==='NotFoundError'?'Камера не найдена.':'Камера не запустилась. Возможно, её занимает другое приложение.',true)}
+}
+$('start').onclick=camera;
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(locked)awake();if(track)video.play().catch(()=>{})}});
+sample();load();
+}
+</script>
+</body>
+</html>
